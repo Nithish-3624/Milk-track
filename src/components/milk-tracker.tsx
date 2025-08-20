@@ -373,20 +373,21 @@ export default function MilkTracker() {
                             <TableCell className="font-semibold">{total.toFixed(2)}</TableCell>
                             <TableCell className="font-semibold">₹{amount.toFixed(2)}</TableCell>
                             <TableCell>
-                                <div className="flex items-center space-x-2">
-                                  <Switch
-                                    id={`payment-status-${c.id}`}
-                                    checked={sale.paid}
-                                    onCheckedChange={() => handleTogglePayment(c.id)}
-                                    disabled={isPastDate || total === 0}
-                                    aria-readonly={isPastDate || total === 0}
-                                  />
-                                  <Label htmlFor={`payment-status-${c.id}`} className={cn(sale.paid ? "text-green-600" : "text-red-600")}>
+                                <Badge variant={sale.paid ? "default" : "destructive"} className={cn(sale.paid ? 'bg-green-600' : 'bg-red-600', 'text-white')}>
+                                    {sale.paid ? <CheckCircle className="mr-1 h-3 w-3" /> : <XCircle className="mr-1 h-3 w-3" />}
                                     {sale.paid ? 'Paid' : 'Unpaid'}
-                                  </Label>
-                                </div>
+                                </Badge>
                             </TableCell>
-                            <TableCell className="text-right">
+                            <TableCell className="text-right space-x-1">
+                                {!sale.paid ? (
+                                    <Button size="sm" onClick={() => handleTogglePayment(c.id)} disabled={isPastDate || total === 0}>
+                                        Mark as Paid
+                                    </Button>
+                                ) : (
+                                    <Button variant="secondary" size="sm" onClick={() => handleTogglePayment(c.id)} disabled={isPastDate || total === 0}>
+                                        Mark as Unpaid
+                                    </Button>
+                                )}
                                 <Button variant="ghost" size="icon" onClick={() => setCustomerToDelete(c)} disabled={isPastDate}>
                                   <Trash2 className="h-4 w-4 text-destructive" />
                                 </Button>
