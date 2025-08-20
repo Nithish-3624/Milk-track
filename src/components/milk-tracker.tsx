@@ -99,6 +99,10 @@ export default function MilkTracker() {
   const [isAddDialogOpen, setAddDialogOpen] = useState(false);
   const [supplierToDelete, setSupplierToDelete] = useState<any | null>(null);
   const { toast } = useToast();
+  
+  const [pdfPreviewUrl, setPdfPreviewUrl] = useState<string | null>(null);
+  const [isPreviewOpen, setIsPreviewOpen] = useState(false);
+
 
   const currentDayRecords = useMemo(() => {
     return dailyRecords[formattedDate] || {};
@@ -155,7 +159,7 @@ export default function MilkTracker() {
     });
   };
 
-  const handleExportPDF = () => {
+  const generatePDF = () => {
     const doc = new jsPDF();
     
     doc.setFontSize(18);
@@ -186,6 +190,17 @@ export default function MilkTracker() {
       headStyles: { fillColor: [22, 163, 74] },
     });
     
+    return doc;
+  };
+
+  const handlePreviewPDF = () => {
+    const doc = generatePDF();
+    setPdfPreviewUrl(doc.output('datauristring'));
+    setIsPreviewOpen(true);
+  };
+  
+  const handleDownloadPDF = () => {
+    const doc = generatePDF();
     doc.save(`milk_collection_${formattedDate}.pdf`);
   };
   
@@ -287,7 +302,7 @@ export default function MilkTracker() {
                 </DialogFooter>
               </DialogContent>
             </Dialog>
-            <Button variant="outline" onClick={handleExportPDF} disabled={suppliers.length === 0}>
+            <Button variant="outline" onClick={handlePreviewPDF} disabled={suppliers.length === 0}>
               <Download className="mr-2 h-4 w-4" /> Export PDF
             </Button>
           </div>
@@ -363,6 +378,34 @@ export default function MilkTracker() {
           </div>
         </CardContent>
       </Card>
+      
+      <Dialog open={isPreviewOpen} onOpenChange={setIsPreviewOpen}>
+        <DialogContent className="max-w-4xl h-[90vh]">
+          <DialogHeader>
+            <DialogTitle>PDF Preview</DialogTitle>
+            <DialogDescription>
+              Review the document below. You can download it using the button.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="h-full flex-grow border rounded-md">
+            {pdfPreviewUrl && (
+              <iframe
+                src={pdfPreviewUrl}
+                className="w-full h-full"
+                title="PDF Preview"
+              />
+            )}
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setIsPreviewOpen(false)}>Close</Button>
+            <Button onClick={handleDownloadPDF}>
+              <Download className="mr-2 h-4 w-4" />
+              Download PDF
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
 
       <AlertDialog open={!!supplierToDelete} onOpenChange={() => setSupplierToDelete(null)}>
         <AlertDialogContent>
@@ -383,3 +426,5 @@ export default function MilkTracker() {
     </div>
   );
 }
+
+    
