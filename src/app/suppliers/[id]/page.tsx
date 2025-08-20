@@ -7,15 +7,17 @@ import jsPDF from 'jspdf';
 import 'jspdf-autotable';
 import { DataProvider, useData } from '@/hooks/use-data';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Calendar } from '@/components/ui/calendar';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
-import { ArrowLeft, Calendar as CalendarIcon, Droplets, Database, Eye, Download } from 'lucide-react';
+import { ArrowLeft, Calendar as CalendarIcon, Droplets, Database, Eye, Download, ChevronLeft, ChevronRight } from 'lucide-react';
 import { DateRange } from 'react-day-picker';
 import { addDays, format, isAfter, isBefore, parseISO, startOfDay } from 'date-fns';
 import { cn } from '@/lib/utils';
+
+const RECORDS_PER_PAGE = 10;
 
 function SupplierProfile() {
   const { id } = useParams();
@@ -31,6 +33,7 @@ function SupplierProfile() {
   });
 
   const [isPreviewOpen, setIsPreviewOpen] = useState(false);
+  const [currentPage, setCurrentPage] = useState(1);
 
   const filteredRecords = useMemo(() => {
     if (!supplier) return [];
@@ -53,7 +56,15 @@ function SupplierProfile() {
     }
     return records.sort((a, b) => b.date.localeCompare(a.date));
   }, [dailyRecords, supplierId, dateRange, supplier]);
-  
+
+  const totalPages = Math.ceil(filteredRecords.length / RECORDS_PER_PAGE);
+
+  const paginatedRecords = useMemo(() => {
+    const startIndex = (currentPage - 1) * RECORDS_PER_PAGE;
+    const endIndex = startIndex + RECORDS_PER_PAGE;
+    return filteredRecords.slice(startIndex, endIndex);
+  }, [filteredRecords, currentPage]);
+
   const allTimeTotal = useMemo(() => {
     if (!supplier) return 0;
     let total = 0;
@@ -67,7 +78,6 @@ function SupplierProfile() {
     }
     return total;
   }, [dailyRecords, supplierId, supplier]);
-
 
   const totalInRange = useMemo(() => {
     return filteredRecords.reduce((total, record) => {
@@ -227,8 +237,8 @@ function SupplierProfile() {
                       </TableRow>
                     </TableHeader>
                     <TableBody>
-                      {filteredRecords.length > 0 ? (
-                        filteredRecords.map((record, index) => {
+                      {paginatedRecords.length > 0 ? (
+                        paginatedRecords.map((record, index) => {
                           const morning = parseFloat(record.morning) || 0;
                           const evening = parseFloat(record.evening) || 0;
                           const total = morning + evening;
@@ -252,6 +262,31 @@ function SupplierProfile() {
                   </Table>
                 </div>
               </CardContent>
+              {totalPages > 1 && (
+                <CardFooter className="flex items-center justify-end space-x-2 py-4">
+                    <span className="text-sm text-muted-foreground">
+                        Page {currentPage} of {totalPages}
+                    </span>
+                    <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => setCurrentPage(prev => Math.max(prev - 1, 1))}
+                        disabled={currentPage === 1}
+                    >
+                        <ChevronLeft className="h-4 w-4" />
+                        Previous
+                    </Button>
+                    <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => setCurrentPage(prev => Math.min(prev + 1, totalPages))}
+                        disabled={currentPage === totalPages}
+                    >
+                        Next
+                        <ChevronRight className="h-4 w-4" />
+                    </Button>
+                </CardFooter>
+              )}
             </Card>
         </main>
       </div>
@@ -275,8 +310,8 @@ function SupplierProfile() {
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {filteredRecords.length > 0 ? (
-                    filteredRecords.map((record) => {
+                  {paginatedRecords.length > 0 ? (
+                    paginatedRecords.map((record) => {
                       const morning = parseFloat(record.morning) || 0;
                       const evening = parseFloat(record.evening) || 0;
                       const total = morning + evening;
@@ -300,6 +335,31 @@ function SupplierProfile() {
               </Table>
           </div>
           <DialogFooter>
+             {totalPages > 1 && (
+                <div className="flex items-center justify-end space-x-2 py-4">
+                    <span className="text-sm text-muted-foreground">
+                        Page {currentPage} of {totalPages}
+                    </span>
+                    <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => setCurrentPage(prev => Math.max(prev - 1, 1))}
+                        disabled={currentPage === 1}
+                    >
+                        <ChevronLeft className="h-4 w-4" />
+                        Previous
+                    </Button>
+                    <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => setCurrentPage(prev => Math.min(prev + 1, totalPages))}
+                        disabled={currentPage === totalPages}
+                    >
+                        Next
+                        <ChevronRight className="h-4 w-4" />
+                    </Button>
+                </div>
+              )}
             <Button variant="outline" onClick={() => setIsPreviewOpen(false)}>Close</Button>
           </DialogFooter>
         </DialogContent>
