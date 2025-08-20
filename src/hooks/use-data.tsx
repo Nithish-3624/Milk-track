@@ -13,6 +13,10 @@ type DailyRecord = {
   [date: string]: { [supplierId: number]: Collection };
 };
 
+type DailySale = {
+  [date: string]: Collection;
+}
+
 type Supplier = {
   id: number;
   name: string;
@@ -23,6 +27,8 @@ interface DataContextProps {
   setSuppliers: React.Dispatch<React.SetStateAction<Supplier[]>>;
   dailyRecords: DailyRecord;
   setDailyRecords: React.Dispatch<React.SetStateAction<DailyRecord>>;
+  dailySales: DailySale;
+  setDailySales: React.Dispatch<React.SetStateAction<DailySale>>;
   milkPrice: number;
   setMilkPrice: React.Dispatch<React.SetStateAction<number>>;
 }
@@ -48,12 +54,18 @@ const initialRecords: DailyRecord = {
   }
 };
 
+const initialSales: DailySale = {
+    [format(new Date(), 'yyyy-MM-dd')]: { morning: '50.0', evening: '45.0' },
+    [format(new Date(Date.now() - 86400000), 'yyyy-MM-dd')]: { morning: '48.0', evening: '42.5' },
+};
+
 const initialMilkPrice = 40.0;
 
 
 export const DataProvider = ({ children }: { children: ReactNode }) => {
   const [suppliers, setSuppliers] = useState<Supplier[]>([]);
   const [dailyRecords, setDailyRecords] = useState<DailyRecord>({});
+  const [dailySales, setDailySales] = useState<DailySale>({});
   const [milkPrice, setMilkPrice] = useState<number>(initialMilkPrice);
   const [isLoaded, setIsLoaded] = useState(false);
 
@@ -61,22 +73,26 @@ export const DataProvider = ({ children }: { children: ReactNode }) => {
     try {
       const storedSuppliers = localStorage.getItem('suppliers');
       const storedRecords = localStorage.getItem('dailyRecords');
+      const storedSales = localStorage.getItem('dailySales');
       const storedPrice = localStorage.getItem('milkPrice');
 
       if (storedSuppliers && storedRecords) {
         setSuppliers(JSON.parse(storedSuppliers));
         setDailyRecords(JSON.parse(storedRecords));
+        setDailySales(storedSales ? JSON.parse(storedSales) : initialSales);
         setMilkPrice(storedPrice ? parseFloat(storedPrice) : initialMilkPrice);
       } else {
         // Initialize with default data if nothing in localStorage
         setSuppliers(initialSuppliers);
         setDailyRecords(initialRecords);
+        setDailySales(initialSales);
         setMilkPrice(initialMilkPrice);
       }
     } catch (error) {
         // Fallback to initial data if localStorage fails
         setSuppliers(initialSuppliers);
         setDailyRecords(initialRecords);
+        setDailySales(initialSales);
         setMilkPrice(initialMilkPrice);
     }
     setIsLoaded(true);
@@ -105,6 +121,16 @@ export const DataProvider = ({ children }: { children: ReactNode }) => {
   useEffect(() => {
     if (isLoaded) {
         try {
+            localStorage.setItem('dailySales', JSON.stringify(dailySales));
+        } catch (error) {
+            console.error("Failed to save sales to localStorage", error);
+        }
+    }
+  }, [dailySales, isLoaded]);
+
+  useEffect(() => {
+    if (isLoaded) {
+        try {
             localStorage.setItem('milkPrice', milkPrice.toString());
         } catch (error) {
             console.error("Failed to save milk price to localStorage", error);
@@ -121,7 +147,7 @@ export const DataProvider = ({ children }: { children: ReactNode }) => {
   }
 
   return (
-    <DataContext.Provider value={{ suppliers, setSuppliers, dailyRecords, setDailyRecords, milkPrice, setMilkPrice }}>
+    <DataContext.Provider value={{ suppliers, setSuppliers, dailyRecords, setDailyRecords, dailySales, setDailySales, milkPrice, setMilkPrice }}>
       {children}
     </DataContext.Provider>
   );

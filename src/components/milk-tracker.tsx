@@ -64,6 +64,7 @@ import {
   Save,
   Pencil,
   IndianRupee,
+  ShoppingCart,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useData } from '@/hooks/use-data';
@@ -94,6 +95,8 @@ export default function MilkTracker() {
     setSuppliers, 
     dailyRecords, 
     setDailyRecords,
+    dailySales,
+    setDailySales,
     milkPrice,
     setMilkPrice
   } = useData();
@@ -107,25 +110,16 @@ export default function MilkTracker() {
   const { toast } = useToast();
   
   const [isPreviewOpen, setIsPreviewOpen] = useState(false);
-  const [savedStatus, setSavedStatus] = useState<Record<string, Record<number, { morning: boolean; evening: boolean }>>>({});
   
   const isPastDate = useMemo(() => isBefore(startOfDay(date), startOfDay(new Date())), [date]);
-  
-  useEffect(() => {
-    const saved = localStorage.getItem('savedStatus');
-    if (saved) {
-        setSavedStatus(JSON.parse(saved));
-    }
-  }, []);
-
-  useEffect(() => {
-    localStorage.setItem('savedStatus', JSON.stringify(savedStatus));
-  }, [savedStatus]);
-
 
   const currentDayRecords = useMemo(() => {
     return dailyRecords[formattedDate] || {};
   }, [dailyRecords, formattedDate]);
+
+  const currentDaySales = useMemo(() => {
+    return dailySales[formattedDate] || { morning: '', evening: '' };
+  }, [dailySales, formattedDate]);
 
   const dailyTotals = useMemo(() => {
     const totals = Object.values(currentDayRecords).reduce(
@@ -145,6 +139,15 @@ export default function MilkTracker() {
     };
   }, [currentDayRecords, milkPrice]);
 
+  const salesTotals = useMemo(() => {
+    const morning = parseFloat(currentDaySales.morning) || 0;
+    const evening = parseFloat(currentDaySales.evening) || 0;
+    const total = morning + evening;
+    const amount = total * milkPrice;
+    return { morning, evening, total, amount };
+  }, [currentDaySales, milkPrice]);
+
+
   const handleUpdateMilk = (id: number, period: 'morning' | 'evening', value: string) => {
     setDailyRecords(prevRecords => {
       const newRecords = { ...prevRecords };
@@ -159,17 +162,14 @@ export default function MilkTracker() {
     });
   };
   
-  const handleSaveChanges = (id: number, supplierName: string, period: 'morning' | 'evening') => {
-    toast({
-        title: "Saved!",
-        description: `${period.charAt(0).toUpperCase() + period.slice(1)} changes for ${supplierName} have been saved.`,
-    });
-    setSavedStatus(prev => {
-        const newStatus = { ...prev };
-        if (!newStatus[formattedDate]) newStatus[formattedDate] = {};
-        if (!newStatus[formattedDate][id]) newStatus[formattedDate][id] = { morning: false, evening: false };
-        newStatus[formattedDate][id][period] = true;
-        return newStatus;
+  const handleUpdateSales = (period: 'morning' | 'evening', value: string) => {
+    setDailySales(prevSales => {
+        const newSales = { ...prevSales };
+        if (!newSales[formattedDate]) {
+            newSales[formattedDate] = { morning: '', evening: '' };
+        }
+        newSales[formattedDate][period] = value;
+        return newSales;
     });
   };
   
@@ -212,19 +212,23 @@ export default function MilkTracker() {
     const doc = new jsPDF();
     
     doc.setFontSize(18);
-    doc.text(`Milk Collection Report - ${format(date, 'PPP')}`, 14, 22);
+    doc.text(`Milk Report - ${format(date, 'PPP')}`, 14, 22);
     
     doc.setFontSize(11);
     doc.setTextColor(100);
     doc.text(`Price per Liter: ₹${milkPrice.toFixed(2)}`, 14, 32);
-    doc.text(`Total Morning: ${dailyTotals.morning.toFixed(2)} L`, 14, 40);
-    doc.text(`Total Evening: ${dailyTotals.evening.toFixed(2)} L`, 80, 40);
-    doc.text(`Grand Total: ${dailyTotals.grandTotal.toFixed(2)} L`, 140, 40);
-    doc.text(`Total Amount: ₹${dailyTotals.totalAmount.toFixed(2)}`, 14, 48);
+
+    doc.setFontSize(14);
+    doc.text('Collections', 14, 42);
+    doc.setFontSize(11);
+    doc.text(`Total Morning: ${dailyTotals.morning.toFixed(2)} L`, 14, 50);
+    doc.text(`Total Evening: ${dailyTotals.evening.toFixed(2)} L`, 80, 50);
+    doc.text(`Grand Total: ${dailyTotals.grandTotal.toFixed(2)} L`, 140, 50);
+    doc.text(`Total Amount: ₹${dailyTotals.totalAmount.toFixed(2)}`, 14, 58);
 
 
-    const tableColumn = ['Supplier', 'Morning (L)', 'Evening (L)', 'Total (L)', 'Amount (₹)'];
-    const tableRows: (string | number)[][] = [];
+    const collectionTableColumn = ['Supplier', 'Morning (L)', 'Evening (L)', 'Total (L)', 'Amount (₹)'];
+    const collectionTableRows: (string | number)[][] = [];
 
     suppliers.forEach(s => {
       const record = currentDayRecords[s.id] || { morning: '', evening: '' };
@@ -233,18 +237,28 @@ export default function MilkTracker() {
       const total = morning + evening;
       const amount = total * milkPrice;
       const row = [s.name, morning.toFixed(2), evening.toFixed(2), total.toFixed(2), `₹${amount.toFixed(2)}`];
-      tableRows.push(row);
+      collectionTableRows.push(row);
     });
 
     (doc as any).autoTable({
-      head: [tableColumn],
-      body: tableRows,
-      startY: 56,
+      head: [collectionTableColumn],
+      body: collectionTableRows,
+      startY: 62,
       headStyles: { fillColor: [37, 99, 235] },
     });
+
+    const finalY = (doc as any).lastAutoTable.finalY;
+
+    doc.setFontSize(14);
+    doc.text('Sales', 14, finalY + 15);
+    doc.setFontSize(11);
+    doc.text(`Total Morning Sold: ${salesTotals.morning.toFixed(2)} L`, 14, finalY + 23);
+    doc.text(`Total Evening Sold: ${salesTotals.evening.toFixed(2)} L`, 80, finalY + 23);
+    doc.text(`Grand Total Sold: ${salesTotals.total.toFixed(2)} L`, 14, finalY + 31);
+    doc.text(`Total Revenue: ₹${salesTotals.amount.toFixed(2)}`, 14, finalY + 39);
     
-    doc.save(`milk_collection_report_${formattedDate}.pdf`);
-  }, [date, suppliers, currentDayRecords, dailyTotals, formattedDate, milkPrice]);
+    doc.save(`milk_report_${formattedDate}.pdf`);
+  }, [date, suppliers, currentDayRecords, dailyTotals, salesTotals, formattedDate, milkPrice]);
   
 
   return (
@@ -306,91 +320,87 @@ export default function MilkTracker() {
           <StatCard title="Total Amount" value={`₹${dailyTotals.totalAmount.toFixed(2)}`} icon={IndianRupee} />
         </div>
 
-        <Card className="shadow-lg rounded-xl">
-          <CardHeader className="flex flex-col md:flex-row md:items-center md:justify-between space-y-2 md:space-y-0">
-            <div>
-              <CardTitle>Daily Milk Collection</CardTitle>
-              <CardDescription>
-                {isPastDate
-                  ? "Viewing records from a past date. Editing is disabled."
-                  : "Input morning and evening milk quantities for each supplier."}
-              </CardDescription>
-            </div>
-            <div className="flex space-x-2">
-              <Dialog open={isAddDialogOpen} onOpenChange={setAddDialogOpen}>
-                <DialogTrigger asChild>
-                  <Button>
-                    <Plus className="mr-2 h-4 w-4" /> Add Supplier
-                  </Button>
-                </DialogTrigger>
-                <DialogContent className="sm:max-w-[425px]">
-                  <DialogHeader>
-                    <DialogTitle>Add New Supplier</DialogTitle>
-                    <DialogDescription>
-                      Enter the name of the new supplier to add them to the list.
-                    </DialogDescription>
-                  </DialogHeader>
-                  <div className="grid gap-4 py-4">
-                    <div className="grid grid-cols-4 items-center gap-4">
-                      <Label htmlFor="name" className="text-right">
-                        Name
-                      </Label>
-                      <Input
-                        id="name"
-                        value={newSupplierName}
-                        onChange={(e) => setNewSupplierName(e.target.value)}
-                        className="col-span-3"
-                        placeholder="e.g. Anand Farms"
-                        onKeyDown={(e) => e.key === 'Enter' && handleAddSupplier()}
-                      />
+        <div className="grid gap-8 md:grid-cols-3">
+          <Card className="shadow-lg rounded-xl md:col-span-2">
+            <CardHeader className="flex flex-col md:flex-row md:items-center md:justify-between space-y-2 md:space-y-0">
+              <div>
+                <CardTitle>Daily Milk Collection</CardTitle>
+                <CardDescription>
+                  Input morning and evening milk quantities for each supplier.
+                </CardDescription>
+              </div>
+              <div className="flex space-x-2">
+                <Dialog open={isAddDialogOpen} onOpenChange={setAddDialogOpen}>
+                  <DialogTrigger asChild>
+                    <Button>
+                      <Plus className="mr-2 h-4 w-4" /> Add Supplier
+                    </Button>
+                  </DialogTrigger>
+                  <DialogContent className="sm:max-w-[425px]">
+                    <DialogHeader>
+                      <DialogTitle>Add New Supplier</DialogTitle>
+                      <DialogDescription>
+                        Enter the name of the new supplier to add them to the list.
+                      </DialogDescription>
+                    </DialogHeader>
+                    <div className="grid gap-4 py-4">
+                      <div className="grid grid-cols-4 items-center gap-4">
+                        <Label htmlFor="name" className="text-right">
+                          Name
+                        </Label>
+                        <Input
+                          id="name"
+                          value={newSupplierName}
+                          onChange={(e) => setNewSupplierName(e.target.value)}
+                          className="col-span-3"
+                          placeholder="e.g. Anand Farms"
+                          onKeyDown={(e) => e.key === 'Enter' && handleAddSupplier()}
+                        />
+                      </div>
                     </div>
-                  </div>
-                  <DialogFooter>
-                    <Button type="submit" onClick={handleAddSupplier}>Add Supplier</Button>
-                  </DialogFooter>
-                </DialogContent>
-              </Dialog>
-              <Button variant="outline" onClick={() => setIsPreviewOpen(true)} disabled={suppliers.length === 0}>
-                <Eye className="mr-2 h-4 w-4" /> Preview Report
-              </Button>
-              <Button onClick={generateAndExportPDF} disabled={suppliers.length === 0}>
-                <Download className="mr-2 h-4 w-4" /> Export PDF
-              </Button>
-            </div>
-          </CardHeader>
-          <CardContent>
-            <div className="overflow-x-auto">
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead className="w-[30%]">Supplier Name</TableHead>
-                    <TableHead>Morning (L)</TableHead>
-                    <TableHead>Evening (L)</TableHead>
-                    <TableHead>Total (L)</TableHead>
-                    <TableHead>Amount (₹)</TableHead>
-                    <TableHead className="text-right">Actions</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {suppliers.length > 0 ? (
-                    suppliers.map((s, index) => {
-                      const record = currentDayRecords[s.id] || { morning: '', evening: '' };
-                      const morningQty = parseFloat(record.morning) || 0;
-                      const eveningQty = parseFloat(record.evening) || 0;
-                      const total = morningQty + eveningQty;
-                      const amount = total * milkPrice;
-                      const isMorningSaved = savedStatus[formattedDate]?.[s.id]?.morning;
-                      const isEveningSaved = savedStatus[formattedDate]?.[s.id]?.evening;
+                    <DialogFooter>
+                      <Button type="submit" onClick={handleAddSupplier}>Add Supplier</Button>
+                    </DialogFooter>
+                  </DialogContent>
+                </Dialog>
+                <Button variant="outline" onClick={() => setIsPreviewOpen(true)} disabled={suppliers.length === 0}>
+                  <Eye className="mr-2 h-4 w-4" /> Preview Report
+                </Button>
+                <Button onClick={generateAndExportPDF} disabled={suppliers.length === 0}>
+                  <Download className="mr-2 h-4 w-4" /> Export PDF
+                </Button>
+              </div>
+            </CardHeader>
+            <CardContent>
+              <div className="overflow-x-auto">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead className="w-[30%]">Supplier Name</TableHead>
+                      <TableHead>Morning (L)</TableHead>
+                      <TableHead>Evening (L)</TableHead>
+                      <TableHead>Total (L)</TableHead>
+                      <TableHead>Amount (₹)</TableHead>
+                      <TableHead className="text-right">Actions</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {suppliers.length > 0 ? (
+                      suppliers.map((s, index) => {
+                        const record = currentDayRecords[s.id] || { morning: '', evening: '' };
+                        const morningQty = parseFloat(record.morning) || 0;
+                        const eveningQty = parseFloat(record.evening) || 0;
+                        const total = morningQty + eveningQty;
+                        const amount = total * milkPrice;
 
-                      return (
-                        <TableRow key={s.id} className={index % 2 === 0 ? 'bg-white' : 'bg-gray-50/50'}>
-                          <TableCell className="font-medium">
-                            <Link href={`/suppliers/${s.id}`} className="hover:underline text-primary">
-                              {s.name}
-                            </Link>
-                          </TableCell>
-                          <TableCell>
-                            <div className="flex items-center space-x-2">
+                        return (
+                          <TableRow key={s.id} className={index % 2 === 0 ? 'bg-white' : 'bg-gray-50/50'}>
+                            <TableCell className="font-medium">
+                              <Link href={`/suppliers/${s.id}`} className="hover:underline text-primary">
+                                {s.name}
+                              </Link>
+                            </TableCell>
+                            <TableCell>
                               <Input
                                 type="number"
                                 step="0.1"
@@ -398,17 +408,10 @@ export default function MilkTracker() {
                                 value={record.morning}
                                 onChange={(e) => handleUpdateMilk(s.id, 'morning', e.target.value)}
                                 className="w-24"
-                                disabled={isMorningSaved || isPastDate}
+                                disabled={isPastDate}
                               />
-                              {!isMorningSaved && !isPastDate && (
-                                  <Button variant="ghost" size="icon" onClick={() => handleSaveChanges(s.id, s.name, 'morning')}>
-                                      <Save className="h-4 w-4 text-gray-500 hover:text-primary" />
-                                  </Button>
-                              )}
-                            </div>
-                          </TableCell>
-                          <TableCell>
-                            <div className="flex items-center space-x-2">
+                            </TableCell>
+                            <TableCell>
                               <Input
                                 type="number"
                                 step="0.1"
@@ -416,42 +419,83 @@ export default function MilkTracker() {
                                 value={record.evening}
                                 onChange={(e) => handleUpdateMilk(s.id, 'evening', e.target.value)}
                                 className="w-24"
-                                disabled={isEveningSaved || isPastDate}
+                                disabled={isPastDate}
                               />
-                              {!isEveningSaved && !isPastDate && (
-                                  <Button variant="ghost" size="icon" onClick={() => handleSaveChanges(s.id, s.name, 'evening')}>
-                                      <Save className="h-4 w-4 text-gray-500 hover:text-primary" />
-                                  </Button>
-                              )}
-                            </div>
-                          </TableCell>
-                          <TableCell className="font-semibold">{total.toFixed(2)}</TableCell>
-                          <TableCell className="font-semibold">₹{amount.toFixed(2)}</TableCell>
-                          <TableCell className="text-right space-x-2">
-                            <Button
-                              variant="ghost"
-                              size="icon"
-                              onClick={() => setSupplierToDelete(s)}
-                              disabled={isPastDate}
-                            >
-                              <Trash2 className="h-4 w-4 text-destructive" />
-                            </Button>
-                          </TableCell>
-                        </TableRow>
-                      );
-                    })
-                  ) : (
-                    <TableRow>
-                      <TableCell colSpan={6} className="text-center h-24">
-                        No suppliers added yet.
-                      </TableCell>
-                    </TableRow>
-                  )}
-                </TableBody>
-              </Table>
-            </div>
-          </CardContent>
-        </Card>
+                            </TableCell>
+                            <TableCell className="font-semibold">{total.toFixed(2)}</TableCell>
+                            <TableCell className="font-semibold">₹{amount.toFixed(2)}</TableCell>
+                            <TableCell className="text-right space-x-2">
+                              <Button
+                                variant="ghost"
+                                size="icon"
+                                onClick={() => setSupplierToDelete(s)}
+                                disabled={isPastDate}
+                              >
+                                <Trash2 className="h-4 w-4 text-destructive" />
+                              </Button>
+                            </TableCell>
+                          </TableRow>
+                        );
+                      })
+                    ) : (
+                      <TableRow>
+                        <TableCell colSpan={6} className="text-center h-24">
+                          No suppliers added yet.
+                        </TableCell>
+                      </TableRow>
+                    )}
+                  </TableBody>
+                </Table>
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card className="shadow-lg rounded-xl">
+              <CardHeader>
+                <CardTitle>Daily Milk Sales</CardTitle>
+                <CardDescription>
+                  Input the total milk sold for the day.
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                  <div>
+                      <Label htmlFor="salesMorning">Morning Sales (L)</Label>
+                      <Input
+                          id="salesMorning"
+                          type="number"
+                          step="0.1"
+                          min="0"
+                          value={currentDaySales.morning}
+                          onChange={(e) => handleUpdateSales('morning', e.target.value)}
+                          disabled={isPastDate}
+                      />
+                  </div>
+                  <div>
+                      <Label htmlFor="salesEvening">Evening Sales (L)</Label>
+                      <Input
+                          id="salesEvening"
+                          type="number"
+                          step="0.1"
+                          min="0"
+                          value={currentDaySales.evening}
+                          onChange={(e) => handleUpdateSales('evening', e.target.value)}
+                          disabled={isPastDate}
+                      />
+                  </div>
+                  <div className="space-y-2 pt-4">
+                      <div className="flex justify-between items-center">
+                          <span className="font-medium text-muted-foreground">Total Sold:</span>
+                          <span className="font-bold text-lg">{salesTotals.total.toFixed(2)} L</span>
+                      </div>
+                      <div className="flex justify-between items-center">
+                          <span className="font-medium text-muted-foreground">Total Revenue:</span>
+                          <span className="font-bold text-lg text-green-600">₹{salesTotals.amount.toFixed(2)}</span>
+                      </div>
+                  </div>
+              </CardContent>
+          </Card>
+
+        </div>
       </main>
       
       <Dialog open={isPreviewOpen} onOpenChange={setIsPreviewOpen}>
@@ -519,5 +563,3 @@ export default function MilkTracker() {
     </div>
   );
 }
-
-    
