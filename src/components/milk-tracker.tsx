@@ -372,21 +372,18 @@ export default function MilkTracker() {
                             <TableCell className="font-semibold">{total.toFixed(2)}</TableCell>
                             <TableCell className="font-semibold">₹{amount.toFixed(2)}</TableCell>
                             <TableCell>
-                                <Badge variant={sale.paid ? "default" : "destructive"} className={cn(sale.paid ? 'bg-green-600' : 'bg-red-600', 'text-white')}>
+                                <Button
+                                  size="sm"
+                                  variant={sale.paid ? "default" : "destructive"}
+                                  className={cn(sale.paid ? 'bg-green-600 hover:bg-green-600/90' : 'bg-red-600 hover:bg-red-600/90', 'text-white w-28')}
+                                  onClick={() => handleTogglePayment(c.id)}
+                                  disabled={isPastDate || total === 0}
+                                >
                                     {sale.paid ? <CheckCircle className="mr-1 h-3 w-3" /> : <XCircle className="mr-1 h-3 w-3" />}
                                     {sale.paid ? 'Paid' : 'Unpaid'}
-                                </Badge>
+                                </Button>
                             </TableCell>
                             <TableCell className="text-right space-x-1">
-                                {!sale.paid ? (
-                                    <Button size="sm" onClick={() => handleTogglePayment(c.id)} disabled={isPastDate || total === 0}>
-                                        Mark as Paid
-                                    </Button>
-                                ) : (
-                                    <Button variant="secondary" size="sm" onClick={() => handleTogglePayment(c.id)} disabled={isPastDate || total === 0}>
-                                        Mark as Unpaid
-                                    </Button>
-                                )}
                                 <Button variant="ghost" size="icon" onClick={() => setCustomerToDelete(c)} disabled={isPastDate}>
                                   <Trash2 className="h-4 w-4 text-destructive" />
                                 </Button>
