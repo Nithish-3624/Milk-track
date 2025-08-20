@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useCallback } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import jsPDF from 'jspdf';
 import 'jspdf-autotable';
@@ -12,7 +12,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { Calendar } from '@/components/ui/calendar';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
-import { ArrowLeft, Calendar as CalendarIcon, Droplets, Database, Download } from 'lucide-react';
+import { ArrowLeft, Calendar as CalendarIcon, Droplets, Database, Download, Eye } from 'lucide-react';
 import { DateRange } from 'react-day-picker';
 import { addDays, format, isAfter, isBefore, parseISO, startOfDay } from 'date-fns';
 import { cn } from '@/lib/utils';
@@ -30,6 +30,7 @@ function SupplierProfile() {
     to: new Date(),
   });
 
+  const [pdfInstance, setPdfInstance] = useState<jsPDF | null>(null);
   const [pdfPreviewUrl, setPdfPreviewUrl] = useState<string | null>(null);
   const [isPreviewOpen, setIsPreviewOpen] = useState(false);
 
@@ -77,9 +78,9 @@ function SupplierProfile() {
       return total + morning + evening;
     }, 0);
   }, [filteredRecords]);
-
-  const generatePDF = () => {
-    if (!supplier) return new jsPDF();
+  
+  const generatePDF = useCallback(() => {
+    if (!supplier) return;
     const doc = new jsPDF();
     
     doc.setFontSize(18);
@@ -114,18 +115,16 @@ function SupplierProfile() {
       headStyles: { fillColor: [22, 163, 74] },
     });
     
-    return doc;
-  };
-
-  const handlePreviewPDF = () => {
-    const doc = generatePDF();
+    setPdfInstance(doc);
     setPdfPreviewUrl(doc.output('datauristring'));
     setIsPreviewOpen(true);
-  };
+  }, [supplier, dateRange, filteredRecords, totalInRange, allTimeTotal]);
+
 
   const handleDownloadPDF = () => {
-    const doc = generatePDF();
-    doc.save(`${supplier?.name}_collection_${format(new Date(), 'yyyy-MM-dd')}.pdf`);
+    if (!pdfInstance || !supplier) return;
+    pdfInstance.save(`${supplier.name}_collection_${format(new Date(), 'yyyy-MM-dd')}.pdf`);
+    setIsPreviewOpen(false);
   };
 
   if (!supplier) {
@@ -189,8 +188,8 @@ function SupplierProfile() {
                 />
               </PopoverContent>
             </Popover>
-             <Button variant="outline" onClick={handlePreviewPDF}>
-              <Download className="mr-2 h-4 w-4" /> Export PDF
+             <Button variant="outline" onClick={generatePDF}>
+              <Eye className="mr-2 h-4 w-4" /> Preview Report
             </Button>
           </div>
         </header>
@@ -268,7 +267,7 @@ function SupplierProfile() {
           <DialogHeader>
             <DialogTitle>PDF Preview</DialogTitle>
             <DialogDescription>
-              Review the document below. You can download it using the button.
+              Review the document below. You can accept and export it as a PDF.
             </DialogDescription>
           </DialogHeader>
           <div className="h-full flex-grow border rounded-md">
@@ -281,10 +280,10 @@ function SupplierProfile() {
             )}
           </div>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setIsPreviewOpen(false)}>Close</Button>
+            <Button variant="outline" onClick={() => setIsPreviewOpen(false)}>Cancel</Button>
             <Button onClick={handleDownloadPDF}>
               <Download className="mr-2 h-4 w-4" />
-              Download PDF
+              Accept & Export
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -301,4 +300,3 @@ export default function SupplierProfilePage() {
         </DataProvider>
     )
 }
- 

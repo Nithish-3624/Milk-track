@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useCallback } from 'react';
 import Link from 'next/link';
 import { Calendar as CalendarIcon } from 'lucide-react';
 import { format } from 'date-fns';
@@ -60,6 +60,7 @@ import {
   Sunrise,
   Sunset,
   Droplets,
+  Eye,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useData } from '@/hooks/use-data';
@@ -100,6 +101,7 @@ export default function MilkTracker() {
   const [supplierToDelete, setSupplierToDelete] = useState<any | null>(null);
   const { toast } = useToast();
   
+  const [pdfInstance, setPdfInstance] = useState<jsPDF | null>(null);
   const [pdfPreviewUrl, setPdfPreviewUrl] = useState<string | null>(null);
   const [isPreviewOpen, setIsPreviewOpen] = useState(false);
 
@@ -159,7 +161,7 @@ export default function MilkTracker() {
     });
   };
 
-  const generatePDF = () => {
+  const generatePDF = useCallback(() => {
     const doc = new jsPDF();
     
     doc.setFontSize(18);
@@ -190,18 +192,15 @@ export default function MilkTracker() {
       headStyles: { fillColor: [22, 163, 74] },
     });
     
-    return doc;
-  };
-
-  const handlePreviewPDF = () => {
-    const doc = generatePDF();
+    setPdfInstance(doc);
     setPdfPreviewUrl(doc.output('datauristring'));
     setIsPreviewOpen(true);
-  };
+  }, [date, suppliers, currentDayRecords, dailyTotals]);
   
   const handleDownloadPDF = () => {
-    const doc = generatePDF();
-    doc.save(`milk_collection_${formattedDate}.pdf`);
+    if (!pdfInstance) return;
+    pdfInstance.save(`milk_collection_${formattedDate}.pdf`);
+    setIsPreviewOpen(false);
   };
   
   const dailyTotals = useMemo(() => {
@@ -302,8 +301,8 @@ export default function MilkTracker() {
                 </DialogFooter>
               </DialogContent>
             </Dialog>
-            <Button variant="outline" onClick={handlePreviewPDF} disabled={suppliers.length === 0}>
-              <Download className="mr-2 h-4 w-4" /> Export PDF
+            <Button variant="outline" onClick={generatePDF} disabled={suppliers.length === 0}>
+              <Eye className="mr-2 h-4 w-4" /> Preview Report
             </Button>
           </div>
         </CardHeader>
@@ -384,7 +383,7 @@ export default function MilkTracker() {
           <DialogHeader>
             <DialogTitle>PDF Preview</DialogTitle>
             <DialogDescription>
-              Review the document below. You can download it using the button.
+              Review the document below. You can accept and export it as a PDF.
             </DialogDescription>
           </DialogHeader>
           <div className="h-full flex-grow border rounded-md">
@@ -397,10 +396,10 @@ export default function MilkTracker() {
             )}
           </div>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setIsPreviewOpen(false)}>Close</Button>
+            <Button variant="outline" onClick={() => setIsPreviewOpen(false)}>Cancel</Button>
             <Button onClick={handleDownloadPDF}>
               <Download className="mr-2 h-4 w-4" />
-              Download PDF
+              Accept & Export
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -426,5 +425,3 @@ export default function MilkTracker() {
     </div>
   );
 }
-
-    
