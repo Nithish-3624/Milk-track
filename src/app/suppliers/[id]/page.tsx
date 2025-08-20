@@ -12,7 +12,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { Calendar } from '@/components/ui/calendar';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
-import { ArrowLeft, Calendar as CalendarIcon, Droplets, Database, Eye } from 'lucide-react';
+import { ArrowLeft, Calendar as CalendarIcon, Droplets, Database, Eye, Download } from 'lucide-react';
 import { DateRange } from 'react-day-picker';
 import { addDays, format, isAfter, isBefore, parseISO, startOfDay } from 'date-fns';
 import { cn } from '@/lib/utils';
@@ -30,7 +30,6 @@ function SupplierProfile() {
     to: new Date(),
   });
 
-  const [pdfPreviewUrl, setPdfPreviewUrl] = useState<string | null>(null);
   const [isPreviewOpen, setIsPreviewOpen] = useState(false);
 
   const filteredRecords = useMemo(() => {
@@ -78,7 +77,7 @@ function SupplierProfile() {
     }, 0);
   }, [filteredRecords]);
   
-  const generatePDF = useCallback(() => {
+  const generateAndExportPDF = useCallback(() => {
     if (!supplier) return;
     const doc = new jsPDF();
     
@@ -114,8 +113,7 @@ function SupplierProfile() {
       headStyles: { fillColor: [22, 163, 74] },
     });
     
-    setPdfPreviewUrl(doc.output('datauristring'));
-    setIsPreviewOpen(true);
+    doc.save(`${supplier.name}_report.pdf`);
   }, [supplier, dateRange, filteredRecords, totalInRange, allTimeTotal]);
 
   if (!supplier) {
@@ -179,8 +177,11 @@ function SupplierProfile() {
                 />
               </PopoverContent>
             </Popover>
-             <Button variant="outline" onClick={generatePDF}>
+             <Button variant="outline" onClick={() => setIsPreviewOpen(true)}>
               <Eye className="mr-2 h-4 w-4" /> Preview Report
+            </Button>
+            <Button variant="outline" onClick={generateAndExportPDF}>
+                <Download className="mr-2 h-4 w-4" /> Export PDF
             </Button>
           </div>
         </header>
@@ -254,21 +255,47 @@ function SupplierProfile() {
       </div>
 
       <Dialog open={isPreviewOpen} onOpenChange={setIsPreviewOpen}>
-        <DialogContent className="max-w-4xl h-[90vh]">
+        <DialogContent className="max-w-4xl">
           <DialogHeader>
-            <DialogTitle>PDF Preview</DialogTitle>
+            <DialogTitle>Report Preview</DialogTitle>
             <DialogDescription>
-              This is a preview of the collection report for {supplier.name}.
+              A quick look at the collection history for {supplier.name}.
             </DialogDescription>
           </DialogHeader>
-          <div className="h-full flex-grow border rounded-md">
-            {pdfPreviewUrl && (
-              <iframe
-                src={pdfPreviewUrl}
-                className="w-full h-full"
-                title="PDF Preview"
-              />
-            )}
+          <div className="max-h-[60vh] overflow-y-auto">
+             <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Date</TableHead>
+                    <TableHead>Morning (L)</TableHead>
+                    <TableHead>Evening (L)</TableHead>
+                    <TableHead>Daily Total (L)</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {filteredRecords.length > 0 ? (
+                    filteredRecords.map((record) => {
+                      const morning = parseFloat(record.morning) || 0;
+                      const evening = parseFloat(record.evening) || 0;
+                      const total = morning + evening;
+                      return (
+                        <TableRow key={record.date}>
+                          <TableCell className="font-medium">{format(parseISO(record.date), 'PPP')}</TableCell>
+                          <TableCell>{morning.toFixed(2)}</TableCell>
+                          <TableCell>{evening.toFixed(2)}</TableCell>
+                          <TableCell className="font-semibold">{total.toFixed(2)}</TableCell>
+                        </TableRow>
+                      );
+                    })
+                  ) : (
+                    <TableRow>
+                      <TableCell colSpan={4} className="h-24 text-center">
+                        No records found for this period.
+                      </TableCell>
+                    </TableRow>
+                  )}
+                </TableBody>
+              </Table>
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setIsPreviewOpen(false)}>Close</Button>
@@ -287,3 +314,5 @@ export default function SupplierProfilePage() {
         </DataProvider>
     )
 }
+
+    

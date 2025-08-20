@@ -60,6 +60,7 @@ import {
   Sunset,
   Droplets,
   Eye,
+  Download,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useData } from '@/hooks/use-data';
@@ -100,7 +101,6 @@ export default function MilkTracker() {
   const [supplierToDelete, setSupplierToDelete] = useState<any | null>(null);
   const { toast } = useToast();
   
-  const [pdfPreviewUrl, setPdfPreviewUrl] = useState<string | null>(null);
   const [isPreviewOpen, setIsPreviewOpen] = useState(false);
 
 
@@ -172,7 +172,7 @@ export default function MilkTracker() {
     });
   };
 
-  const generatePDF = useCallback(() => {
+  const generateAndExportPDF = useCallback(() => {
     const doc = new jsPDF();
     
     doc.setFontSize(18);
@@ -203,9 +203,8 @@ export default function MilkTracker() {
       headStyles: { fillColor: [22, 163, 74] },
     });
     
-    setPdfPreviewUrl(doc.output('datauristring'));
-    setIsPreviewOpen(true);
-  }, [date, suppliers, currentDayRecords, dailyTotals]);
+    doc.save(`milk_collection_report_${formattedDate}.pdf`);
+  }, [date, suppliers, currentDayRecords, dailyTotals, formattedDate]);
   
 
   return (
@@ -291,8 +290,11 @@ export default function MilkTracker() {
                 </DialogFooter>
               </DialogContent>
             </Dialog>
-            <Button variant="outline" onClick={generatePDF} disabled={suppliers.length === 0}>
+            <Button variant="outline" onClick={() => setIsPreviewOpen(true)} disabled={suppliers.length === 0}>
               <Eye className="mr-2 h-4 w-4" /> Preview Report
+            </Button>
+            <Button variant="outline" onClick={generateAndExportPDF} disabled={suppliers.length === 0}>
+              <Download className="mr-2 h-4 w-4" /> Export PDF
             </Button>
           </div>
         </CardHeader>
@@ -369,21 +371,39 @@ export default function MilkTracker() {
       </Card>
       
       <Dialog open={isPreviewOpen} onOpenChange={setIsPreviewOpen}>
-        <DialogContent className="max-w-4xl h-[90vh]">
+        <DialogContent className="max-w-4xl">
           <DialogHeader>
-            <DialogTitle>PDF Preview</DialogTitle>
+            <DialogTitle>Daily Report Preview</DialogTitle>
             <DialogDescription>
-              This is a preview of the daily collection report.
+              A quick look at the collection data for {format(date, 'PPP')}.
             </DialogDescription>
           </DialogHeader>
-          <div className="h-full flex-grow border rounded-md">
-            {pdfPreviewUrl && (
-              <iframe
-                src={pdfPreviewUrl}
-                className="w-full h-full"
-                title="PDF Preview"
-              />
-            )}
+          <div className="max-h-[60vh] overflow-y-auto">
+            <Table>
+                <TableHeader>
+                    <TableRow>
+                        <TableHead>Supplier</TableHead>
+                        <TableHead>Morning (L)</TableHead>
+                        <TableHead>Evening (L)</TableHead>
+                        <TableHead>Total (L)</TableHead>
+                    </TableRow>
+                </TableHeader>
+                <TableBody>
+                    {suppliers.map((s) => {
+                        const record = currentDayRecords[s.id] || { morning: '0', evening: '0' };
+                        const morning = parseFloat(record.morning) || 0;
+                        const evening = parseFloat(record.evening) || 0;
+                        return (
+                            <TableRow key={s.id}>
+                                <TableCell className="font-medium">{s.name}</TableCell>
+                                <TableCell>{morning.toFixed(2)}</TableCell>
+                                <TableCell>{evening.toFixed(2)}</TableCell>
+                                <TableCell className="font-semibold">{(morning + evening).toFixed(2)}</TableCell>
+                            </TableRow>
+                        );
+                    })}
+                </TableBody>
+            </Table>
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setIsPreviewOpen(false)}>Close</Button>
@@ -411,3 +431,5 @@ export default function MilkTracker() {
     </div>
   );
 }
+
+    
