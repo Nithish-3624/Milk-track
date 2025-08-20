@@ -130,7 +130,7 @@ function SupplierProfile() {
   return (
     <>
       <div className="w-full min-h-screen bg-gray-50/50">
-        <div className="container mx-auto p-4 md:p-8 space-y-8">
+        <main className="container mx-auto p-4 md:p-8 space-y-8">
             <header className="flex items-center justify-between pb-4 border-b">
               <div className="flex items-center space-x-4">
                 <Button variant="outline" size="icon" onClick={() => router.push('/')}>
@@ -181,14 +181,14 @@ function SupplierProfile() {
                  <Button variant="outline" onClick={() => setIsPreviewOpen(true)}>
                   <Eye className="mr-2 h-4 w-4" /> Preview Report
                 </Button>
-                <Button variant="outline" onClick={generateAndExportPDF}>
+                <Button onClick={generateAndExportPDF}>
                     <Download className="mr-2 h-4 w-4" /> Export PDF
                 </Button>
               </div>
             </header>
             
-            <div className="grid gap-4 md:grid-cols-4">
-              <Card className="md:col-span-1 shadow-sm hover:shadow-md transition-shadow">
+            <div className="grid gap-4 md:grid-cols-4" style={{ perspective: '1000px' }}>
+              <Card className="card-3d md:col-span-1 bg-card/80 backdrop-blur-sm">
                 <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
                   <CardTitle className="text-sm font-medium">Total in Range</CardTitle>
                   <Droplets className="h-4 w-4 text-muted-foreground" />
@@ -197,7 +197,7 @@ function SupplierProfile() {
                   <div className="text-2xl font-bold">{totalInRange.toFixed(2)} L</div>
                 </CardContent>
               </Card>
-              <Card className="md:col-span-1 shadow-sm hover:shadow-md transition-shadow">
+              <Card className="card-3d md:col-span-1 bg-card/80 backdrop-blur-sm">
                 <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
                   <CardTitle className="text-sm font-medium">All-Time Total</CardTitle>
                   <Database className="h-4 w-4 text-muted-foreground" />
@@ -233,7 +233,7 @@ function SupplierProfile() {
                           const evening = parseFloat(record.evening) || 0;
                           const total = morning + evening;
                           return (
-                            <TableRow key={record.date} className={index % 2 === 0 ? 'bg-white' : 'bg-gray-50'}>
+                            <TableRow key={record.date} className={index % 2 === 0 ? 'bg-white' : 'bg-gray-50/50'}>
                               <TableCell className="font-medium">{format(parseISO(record.date), 'PPP')}</TableCell>
                               <TableCell>{morning.toFixed(2)}</TableCell>
                               <TableCell>{evening.toFixed(2)}</TableCell>
@@ -253,7 +253,7 @@ function SupplierProfile() {
                 </div>
               </CardContent>
             </Card>
-        </div>
+        </main>
       </div>
 
       <Dialog open={isPreviewOpen} onOpenChange={setIsPreviewOpen}>
@@ -316,5 +316,3 @@ export default function SupplierProfilePage() {
         </DataProvider>
     )
 }
-
-    

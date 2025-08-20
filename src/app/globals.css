@@ -52,3 +52,14 @@ body {
     @apply bg-background text-foreground;
   }
 }
+
+.card-3d {
+    transform-style: preserve-3d;
+    transition: transform 0.5s;
+    @apply shadow-lg rounded-xl border;
+}
+
+.card-3d:hover {
+    transform: translateZ(20px) rotateX(5deg) rotateY(5deg);
+    @apply shadow-2xl;
+}

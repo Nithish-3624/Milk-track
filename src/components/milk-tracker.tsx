@@ -62,6 +62,7 @@ import {
   Eye,
   Download,
   Save,
+  Pencil,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useData } from '@/hooks/use-data';
@@ -75,7 +76,7 @@ const StatCard = ({
   value: string;
   icon: React.ElementType;
 }) => (
-  <Card className="shadow-sm hover:shadow-md transition-shadow">
+  <Card className="card-3d bg-card/80 backdrop-blur-sm">
     <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
       <CardTitle className="text-sm font-medium">{title}</CardTitle>
       <Icon className="h-4 w-4 text-muted-foreground" />
@@ -104,9 +105,9 @@ export default function MilkTracker() {
   
   const [isPreviewOpen, setIsPreviewOpen] = useState(false);
   const [savedStatus, setSavedStatus] = useState<Record<string, Record<number, { morning: boolean; evening: boolean }>>>({});
-
+  
   const isPastDate = useMemo(() => isBefore(startOfDay(date), startOfDay(new Date())), [date]);
-
+  
   useEffect(() => {
     const saved = localStorage.getItem('savedStatus');
     if (saved) {
@@ -164,6 +165,16 @@ export default function MilkTracker() {
         return newStatus;
     });
   };
+
+  const handleEdit = (id: number, period: 'morning' | 'evening') => {
+    setSavedStatus(prev => {
+        const newStatus = { ...prev };
+        if (newStatus[formattedDate] && newStatus[formattedDate][id]) {
+            newStatus[formattedDate][id][period] = false;
+        }
+        return newStatus;
+    });
+  }
   
   const handleAddSupplier = () => {
     if (!newSupplierName.trim()) {
@@ -237,7 +248,7 @@ export default function MilkTracker() {
 
   return (
     <div className="w-full min-h-screen bg-gray-50/50">
-      <div className="container mx-auto p-4 md:p-8 space-y-8">
+      <main className="container mx-auto p-4 md:p-8 space-y-8">
         <header className="flex items-center justify-between pb-4 border-b">
           <div className="flex items-center space-x-4">
               <div className="p-3 bg-primary/10 rounded-full">
@@ -272,7 +283,7 @@ export default function MilkTracker() {
           </Popover>
         </header>
 
-        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4" style={{ perspective: '1000px' }}>
           <StatCard title="Total Suppliers" value={suppliers.length.toString()} icon={Users} />
           <StatCard title="Morning Collection" value={`${dailyTotals.morning.toFixed(2)} L`} icon={Sunrise} />
           <StatCard title="Evening Collection" value={`${dailyTotals.evening.toFixed(2)} L`} icon={Sunset} />
@@ -354,7 +365,7 @@ export default function MilkTracker() {
                       const isEveningSaved = savedStatus[formattedDate]?.[s.id]?.evening;
 
                       return (
-                        <TableRow key={s.id} className="even:bg-gray-50">
+                        <TableRow key={s.id} className="even:bg-gray-50/50">
                           <TableCell className="font-medium">
                             <Link href={`/suppliers/${s.id}`} className="hover:underline text-primary">
                               {s.name}
@@ -371,7 +382,11 @@ export default function MilkTracker() {
                                 className="w-24"
                                 disabled={isMorningSaved || isPastDate}
                               />
-                              {!isMorningSaved && !isPastDate && (
+                              {isMorningSaved && !isPastDate ? (
+                                <Button variant="ghost" size="icon" onClick={() => handleEdit(s.id, 'morning')}>
+                                  <Pencil className="h-4 w-4 text-gray-500 hover:text-primary" />
+                                </Button>
+                              ) : !isPastDate && (
                                   <Button variant="ghost" size="icon" onClick={() => handleSaveChanges(s.id, s.name, 'morning')}>
                                       <Save className="h-4 w-4 text-gray-500 hover:text-primary" />
                                   </Button>
@@ -389,7 +404,11 @@ export default function MilkTracker() {
                                 className="w-24"
                                 disabled={isEveningSaved || isPastDate}
                               />
-                              {!isEveningSaved && !isPastDate && (
+                              {isEveningSaved && !isPastDate ? (
+                                <Button variant="ghost" size="icon" onClick={() => handleEdit(s.id, 'evening')}>
+                                  <Pencil className="h-4 w-4 text-gray-500 hover:text-primary" />
+                                </Button>
+                              ) : !isPastDate && (
                                   <Button variant="ghost" size="icon" onClick={() => handleSaveChanges(s.id, s.name, 'evening')}>
                                       <Save className="h-4 w-4 text-gray-500 hover:text-primary" />
                                   </Button>
@@ -422,7 +441,7 @@ export default function MilkTracker() {
             </div>
           </CardContent>
         </Card>
-      </div>
+      </main>
       
       <Dialog open={isPreviewOpen} onOpenChange={setIsPreviewOpen}>
         <DialogContent className="max-w-4xl">
