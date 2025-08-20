@@ -5,12 +5,6 @@ import { useState, useMemo, useCallback } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import jsPDF from 'jspdf';
 import 'jspdf-autotable';
-import {
-  ChartContainer,
-  ChartTooltip,
-  ChartTooltipContent,
-} from "@/components/ui/chart";
-import { Area, AreaChart, CartesianGrid, XAxis } from "recharts";
 import { DataProvider, useData } from '@/hooks/use-data';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
@@ -20,7 +14,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { ArrowLeft, Calendar as CalendarIcon, ShoppingCart, Database, Eye, Download, ChevronLeft, ChevronRight, IndianRupee, CheckCircle, XCircle } from 'lucide-react';
 import { DateRange } from 'react-day-picker';
-import { addDays, format, isAfter, isBefore, parseISO, startOfDay, eachDayOfInterval } from 'date-fns';
+import { addDays, format, isAfter, isBefore, parseISO, startOfDay } from 'date-fns';
 import { cn } from '@/lib/utils';
 import { Badge } from '@/components/ui/badge';
 
@@ -81,17 +75,6 @@ function CustomerProfile() {
     return { total, amount: total * milkPrice };
   }, [filteredRecords, milkPrice]);
   
-  const chartData = useMemo(() => {
-    if (!dateRange?.from || !dateRange.to) return [];
-    const days = eachDayOfInterval({ start: dateRange.from, end: dateRange.to });
-    return days.map(day => {
-      const dateStr = format(day, 'yyyy-MM-dd');
-      const record = filteredRecords.find(r => r.date === dateStr);
-      const total = record ? (parseFloat(record.morning) || 0) + (parseFloat(record.evening) || 0) : 0;
-      return { date: format(day, 'MMM dd'), total };
-    });
-  }, [filteredRecords, dateRange]);
-
   const generateAndExportPDF = useCallback(() => {
     if (!customer) return;
     const doc = new jsPDF();
@@ -158,8 +141,6 @@ function CustomerProfile() {
                 <Card className="card-3d md:col-span-1 bg-card/80 backdrop-blur-sm"><CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2"><CardTitle className="text-sm font-medium">All-Time Amount</CardTitle><IndianRupee className="h-4 w-4 text-muted-foreground" /></CardHeader><CardContent><div className="text-2xl font-bold">₹{allTimeStats.amount.toFixed(2)}</div></CardContent></Card>
             </div>
 
-            <Card className="shadow-lg rounded-xl"><CardHeader><CardTitle>Purchase History Chart</CardTitle><CardDescription>A visual representation of purchases over the selected date range.</CardDescription></CardHeader><CardContent><div className="h-[250px] w-full"><ChartContainer config={{total: {label: "Total", color: "hsl(var(--primary))"}}}><AreaChart accessibilityLayer data={chartData} margin={{left: 12, right: 12}}><CartesianGrid vertical={false} /><XAxis dataKey="date" tickLine={false} axisLine={false} tickMargin={8} tickFormatter={(value) => value.slice(0, 3)} /><ChartTooltip cursor={false} content={<ChartTooltipContent indicator="line" />} /><Area dataKey="total" type="natural" fill="var(--color-total)" fillOpacity={0.4} stroke="var(--color-total)" /></AreaChart></ChartContainer></div></CardContent></Card>
-            
             <Card className="shadow-lg rounded-xl">
               <CardHeader><CardTitle>Purchase History</CardTitle><CardDescription>Showing records for the selected date range. Clear the date picker to see all records.</CardDescription></CardHeader>
               <CardContent><div className="overflow-x-auto"><Table><TableHeader><TableRow><TableHead>Date</TableHead><TableHead>Morning (L)</TableHead><TableHead>Evening (L)</TableHead><TableHead>Daily Total (L)</TableHead><TableHead>Amount (₹)</TableHead><TableHead>Status</TableHead></TableRow></TableHeader><TableBody>
