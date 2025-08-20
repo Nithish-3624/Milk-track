@@ -5,6 +5,8 @@ import { useState, useMemo } from 'react';
 import Link from 'next/link';
 import { Calendar as CalendarIcon } from 'lucide-react';
 import { format } from 'date-fns';
+import jsPDF from 'jspdf';
+import 'jspdf-autotable';
 import {
   Card,
   CardContent,
@@ -153,27 +155,38 @@ export default function MilkTracker() {
     });
   };
 
-  const handleExportCSV = () => {
-    const headers = ['Supplier Name', 'Morning (L)', 'Evening (L)', 'Total (L)'];
-    const rows = suppliers.map(s => {
+  const handleExportPDF = () => {
+    const doc = new jsPDF();
+    
+    doc.setFontSize(18);
+    doc.text(`Milk Collection Report - ${format(date, 'PPP')}`, 14, 22);
+    
+    doc.setFontSize(11);
+    doc.setTextColor(100);
+    doc.text(`Total Morning Collection: ${dailyTotals.morning.toFixed(2)} L`, 14, 32);
+    doc.text(`Total Evening Collection: ${dailyTotals.evening.toFixed(2)} L`, 80, 32);
+    doc.text(`Grand Total: ${dailyTotals.grandTotal.toFixed(2)} L`, 140, 32);
+
+    const tableColumn = ['Supplier Name', 'Morning (L)', 'Evening (L)', 'Total (L)'];
+    const tableRows: (string | number)[][] = [];
+
+    suppliers.forEach(s => {
       const record = currentDayRecords[s.id] || { morning: '', evening: '' };
       const morning = parseFloat(record.morning) || 0;
       const evening = parseFloat(record.evening) || 0;
       const total = morning + evening;
-      return [s.name, morning.toFixed(2), evening.toFixed(2), total.toFixed(2)];
+      const row = [s.name, morning.toFixed(2), evening.toFixed(2), total.toFixed(2)];
+      tableRows.push(row);
     });
 
-    let csvContent = "data:text/csv;charset=utf-8," 
-      + headers.join(",") + "\n" 
-      + rows.map(e => e.join(",")).join("\n");
-      
-    const encodedUri = encodeURI(csvContent);
-    const link = document.createElement("a");
-    link.setAttribute("href", encodedUri);
-    link.setAttribute("download", `milk_collection_${formattedDate}.csv`);
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
+    (doc as any).autoTable({
+      head: [tableColumn],
+      body: tableRows,
+      startY: 40,
+      headStyles: { fillColor: [22, 163, 74] },
+    });
+    
+    doc.save(`milk_collection_${formattedDate}.pdf`);
   };
   
   const dailyTotals = useMemo(() => {
@@ -274,8 +287,8 @@ export default function MilkTracker() {
                 </DialogFooter>
               </DialogContent>
             </Dialog>
-            <Button variant="outline" onClick={handleExportCSV} disabled={suppliers.length === 0}>
-              <Download className="mr-2 h-4 w-4" /> Export CSV
+            <Button variant="outline" onClick={handleExportPDF} disabled={suppliers.length === 0}>
+              <Download className="mr-2 h-4 w-4" /> Export PDF
             </Button>
           </div>
         </CardHeader>
