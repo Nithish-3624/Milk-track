@@ -21,7 +21,6 @@ import { useToast } from "@/hooks/use-toast";
 import { cn } from '@/lib/utils';
 import { useData } from '@/hooks/use-data';
 import { Badge } from '@/components/ui/badge';
-import { Switch } from '@/components/ui/switch';
 
 
 const StatCard = ({ title, value, icon: Icon }: { title: string; value: string; icon: React.ElementType; }) => (
@@ -375,18 +374,16 @@ export default function MilkTracker() {
                             <TableCell className="font-semibold">{total.toFixed(2)}</TableCell>
                             <TableCell className="font-semibold">₹{amount.toFixed(2)}</TableCell>
                             <TableCell>
-                                <div className="flex items-center space-x-2">
-                                  <Switch
-                                      id={`paid-switch-${c.id}`}
-                                      checked={sale.paid}
-                                      onCheckedChange={() => handleTogglePayment(c.id)}
-                                      disabled={!isClickable}
-                                      aria-readonly={!isClickable}
-                                  />
-                                  <Label htmlFor={`paid-switch-${c.id}`} className={cn(sale.paid ? "text-green-600" : "text-red-600")}>
-                                      {sale.paid ? 'Paid' : 'Unpaid'}
-                                  </Label>
-                                </div>
+                                <Button
+                                  variant={sale.paid ? 'default' : 'destructive'}
+                                  size="sm"
+                                  onClick={() => handleTogglePayment(c.id)}
+                                  disabled={!isClickable}
+                                  className={cn('w-28', sale.paid ? 'bg-green-600 hover:bg-green-700' : 'bg-red-600 hover:bg-red-700')}
+                                >
+                                  {sale.paid ? <CheckCircle className="mr-2 h-4 w-4" /> : <XCircle className="mr-2 h-4 w-4" />}
+                                  {sale.paid ? 'Paid' : 'Unpaid'}
+                                </Button>
                             </TableCell>
                             <TableCell className="text-right">
                                 <Button variant="ghost" size="icon" onClick={() => setCustomerToDelete(c)} disabled={isPastDate}>
@@ -450,14 +447,14 @@ export default function MilkTracker() {
       <AlertDialog open={!!supplierToDelete} onOpenChange={() => setSupplierToDelete(null)}>
         <AlertDialogContent>
           <AlertDialogHeader><AlertDialogTitle>Are you sure?</AlertDialogTitle><AlertDialogDescription>This action will permanently delete {supplierToDelete?.name} and all their records. This cannot be undone.</AlertDialogDescription></AlertDialogHeader>
-          <AlertDialogFooter><AlertDialogCancel>Cancel</AlertDialogCancel><AlertDialogAction onClick={() => handleDeleteSupplier(supplierToDelete!.id)} className="bg-destructive hover:bg-destructive/90">Delete</AlertDialogAction></AlertDialogFooter>
+          <AlertDialogFooter><AlertDialogCancel>Cancel</AlertDialogCancel><AlertDialogAction onClick={() => handleDeleteSupplier(supplierToDelete!.id)} className="bg-destructive hover:bg-destructive/90">Delete</AlertDialogAction></DialogFooter>
         </AlertDialogContent>
       </AlertDialog>
 
       <AlertDialog open={!!customerToDelete} onOpenChange={() => setCustomerToDelete(null)}>
         <AlertDialogContent>
           <AlertDialogHeader><AlertDialogTitle>Are you sure?</AlertDialogTitle><AlertDialogDescription>This action will permanently delete {customerToDelete?.name} and all their records. This cannot be undone.</AlertDialogDescription></AlertDialogHeader>
-          <AlertDialogFooter><AlertDialogCancel>Cancel</AlertDialogCancel><AlertDialogAction onClick={() => handleDeleteCustomer(customerToDelete!.id)} className="bg-destructive hover:bg-destructive/90">Delete</AlertDialogAction></AlertDialogFooter>
+          <AlertDialogFooter><AlertDialogCancel>Cancel</AlertDialogCancel><AlertDialogAction onClick={() => handleDeleteCustomer(customerToDelete!.id)} className="bg-destructive hover:bg-destructive/90">Delete</AlertDialogAction></DialogFooter>
         </AlertDialogContent>
       </AlertDialog>
     </div>
