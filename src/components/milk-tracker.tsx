@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useState, useMemo, useCallback } from 'react';
+import { useState, useMemo, useCallback, useEffect } from 'react';
 import Link from 'next/link';
 import { Calendar as CalendarIcon } from 'lucide-react';
 import { format } from 'date-fns';
@@ -62,6 +62,7 @@ import {
   Eye,
   Download,
   Save,
+  Edit,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useData } from '@/hooks/use-data';
@@ -103,6 +104,12 @@ export default function MilkTracker() {
   const { toast } = useToast();
   
   const [isPreviewOpen, setIsPreviewOpen] = useState(false);
+  const [savedStatus, setSavedStatus] = useState<Record<string, Record<number, { morning: boolean; evening: boolean }>>>({});
+
+  useEffect(() => {
+    // Reset saved status when the date changes
+    setSavedStatus({});
+  }, [date]);
 
 
   const currentDayRecords = useMemo(() => {
@@ -137,12 +144,27 @@ export default function MilkTracker() {
     });
   };
   
-  const handleSaveChanges = (supplierName: string, period: 'Morning' | 'Evening') => {
-    // Data is already saved on change due to the state management with localStorage
-    // This function just provides user feedback
+  const handleSaveChanges = (id: number, supplierName: string, period: 'morning' | 'evening') => {
     toast({
         title: "Saved!",
-        description: `${period} changes for ${supplierName} have been saved.`,
+        description: `${period.charAt(0).toUpperCase() + period.slice(1)} changes for ${supplierName} have been saved.`,
+    });
+    setSavedStatus(prev => {
+        const newStatus = { ...prev };
+        if (!newStatus[formattedDate]) newStatus[formattedDate] = {};
+        if (!newStatus[formattedDate][id]) newStatus[formattedDate][id] = { morning: false, evening: false };
+        newStatus[formattedDate][id][period] = true;
+        return newStatus;
+    });
+  };
+  
+  const handleEdit = (id: number, period: 'morning' | 'evening') => {
+    setSavedStatus(prev => {
+        const newStatus = { ...prev };
+        if (!newStatus[formattedDate]) newStatus[formattedDate] = {};
+        if (!newStatus[formattedDate][id]) newStatus[formattedDate][id] = { morning: false, evening: false };
+        newStatus[formattedDate][id][period] = false;
+        return newStatus;
     });
   };
 
@@ -327,6 +349,9 @@ export default function MilkTracker() {
                     const morningQty = parseFloat(record.morning) || 0;
                     const eveningQty = parseFloat(record.evening) || 0;
                     const total = morningQty + eveningQty;
+                    const isMorningSaved = savedStatus[formattedDate]?.[s.id]?.morning;
+                    const isEveningSaved = savedStatus[formattedDate]?.[s.id]?.evening;
+
                     return (
                       <TableRow key={s.id}>
                         <TableCell className="font-medium">
@@ -343,10 +368,17 @@ export default function MilkTracker() {
                               value={record.morning}
                               onChange={(e) => handleUpdateMilk(s.id, 'morning', e.target.value)}
                               className="w-24"
+                              disabled={isMorningSaved}
                             />
-                            <Button variant="ghost" size="icon" onClick={() => handleSaveChanges(s.name, 'Morning')}>
-                                <Save className="h-4 w-4 text-accent-foreground" />
-                            </Button>
+                             {isMorningSaved ? (
+                                <Button variant="ghost" size="icon" onClick={() => handleEdit(s.id, 'morning')}>
+                                    <Edit className="h-4 w-4 text-accent-foreground" />
+                                </Button>
+                            ) : (
+                                <Button variant="ghost" size="icon" onClick={() => handleSaveChanges(s.id, s.name, 'morning')}>
+                                    <Save className="h-4 w-4 text-accent-foreground" />
+                                </Button>
+                            )}
                           </div>
                         </TableCell>
                         <TableCell>
@@ -358,10 +390,17 @@ export default function MilkTracker() {
                               value={record.evening}
                               onChange={(e) => handleUpdateMilk(s.id, 'evening', e.target.value)}
                               className="w-24"
+                              disabled={isEveningSaved}
                             />
-                            <Button variant="ghost" size="icon" onClick={() => handleSaveChanges(s.name, 'Evening')}>
-                                <Save className="h-4 w-4 text-accent-foreground" />
-                            </Button>
+                             {isEveningSaved ? (
+                                <Button variant="ghost" size="icon" onClick={() => handleEdit(s.id, 'evening')}>
+                                    <Edit className="h-4 w-4 text-accent-foreground" />
+                                </Button>
+                            ) : (
+                                <Button variant="ghost" size="icon" onClick={() => handleSaveChanges(s.id, s.name, 'evening')}>
+                                    <Save className="h-4 w-4 text-accent-foreground" />
+                                </Button>
+                            )}
                           </div>
                         </TableCell>
                         <TableCell className="font-semibold">{total.toFixed(2)}</TableCell>
@@ -451,3 +490,5 @@ export default function MilkTracker() {
     </div>
   );
 }
+
+    
