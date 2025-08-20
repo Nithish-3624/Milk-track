@@ -2,6 +2,7 @@
 "use client";
 
 import { useState, useMemo } from 'react';
+import Link from 'next/link';
 import { Calendar as CalendarIcon } from 'lucide-react';
 import { format } from 'date-fns';
 import {
@@ -59,20 +60,7 @@ import {
   Droplets,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
-
-type Collection = {
-  morning: string;
-  evening: string;
-};
-
-type DailyRecord = {
-  [date: string]: { [supplierId: number]: Collection };
-};
-
-type Supplier = {
-  id: number;
-  name: string;
-};
+import { useData } from '@/hooks/use-data';
 
 const StatCard = ({
   title,
@@ -95,26 +83,19 @@ const StatCard = ({
 );
 
 export default function MilkTracker() {
-  const [suppliers, setSuppliers] = useState<Supplier[]>([
-    { id: 1, name: 'Anand Farms' },
-    { id: 2, name: 'Bhavna Dairy' },
-    { id: 3, name: 'Chandra Milk Co.' },
-  ]);
-
+  const { 
+    suppliers, 
+    setSuppliers, 
+    dailyRecords, 
+    setDailyRecords 
+  } = useData();
+  
   const [date, setDate] = useState<Date>(new Date());
   const formattedDate = format(date, 'yyyy-MM-dd');
 
-  const [dailyRecords, setDailyRecords] = useState<DailyRecord>({
-    [formattedDate]: {
-      1: { morning: '15.5', evening: '12.0' },
-      2: { morning: '22.0', evening: '19.5' },
-      3: { morning: '18.5', evening: '16.0' },
-    }
-  });
-
   const [newSupplierName, setNewSupplierName] = useState('');
   const [isAddDialogOpen, setAddDialogOpen] = useState(false);
-  const [supplierToDelete, setSupplierToDelete] = useState<Supplier | null>(null);
+  const [supplierToDelete, setSupplierToDelete] = useState<any | null>(null);
   const { toast } = useToast();
 
   const currentDayRecords = useMemo(() => {
@@ -319,7 +300,11 @@ export default function MilkTracker() {
                     const total = morningQty + eveningQty;
                     return (
                       <TableRow key={s.id}>
-                        <TableCell className="font-medium">{s.name}</TableCell>
+                        <TableCell className="font-medium">
+                          <Link href={`/suppliers/${s.id}`} className="hover:underline text-primary">
+                            {s.name}
+                          </Link>
+                        </TableCell>
                         <TableCell>
                           <Input
                             type="number"

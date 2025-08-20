@@ -1,0 +1,191 @@
+
+"use client";
+
+import { useState, useMemo } from 'react';
+import { useParams, useRouter } from 'next/navigation';
+import { DataProvider, useData } from '@/hooks/use-data';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { Calendar } from '@/components/ui/calendar';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { ArrowLeft, Calendar as CalendarIcon, Droplets } from 'lucide-react';
+import { DateRange } from 'react-day-picker';
+import { addDays, format, isAfter, isBefore, parseISO, startOfDay } from 'date-fns';
+import { cn } from '@/lib/utils';
+
+function SupplierProfile() {
+  const { id } = useParams();
+  const router = useRouter();
+  const { suppliers, dailyRecords } = useData();
+  const supplierId = parseInt(id as string, 10);
+
+  const supplier = useMemo(() => suppliers.find(s => s.id === supplierId), [suppliers, supplierId]);
+
+  const [dateRange, setDateRange] = useState<DateRange | undefined>({
+    from: addDays(new Date(), -30),
+    to: new Date(),
+  });
+
+  const filteredRecords = useMemo(() => {
+    if (!supplier) return [];
+
+    const records = [];
+    const startDate = dateRange?.from ? startOfDay(dateRange.from) : null;
+    const endDate = dateRange?.to ? startOfDay(dateRange.to) : null;
+
+    for (const dateStr in dailyRecords) {
+      const recordDate = startOfDay(parseISO(dateStr));
+      if (startDate && isBefore(recordDate, startDate)) continue;
+      if (endDate && isAfter(recordDate, endDate)) continue;
+
+      if (dailyRecords[dateStr][supplierId]) {
+        records.push({
+          date: dateStr,
+          ...dailyRecords[dateStr][supplierId],
+        });
+      }
+    }
+    return records.sort((a, b) => b.date.localeCompare(a.date));
+  }, [dailyRecords, supplierId, dateRange, supplier]);
+
+  const totalInRange = useMemo(() => {
+    return filteredRecords.reduce((total, record) => {
+      const morning = parseFloat(record.morning) || 0;
+      const evening = parseFloat(record.evening) || 0;
+      return total + morning + evening;
+    }, 0);
+  }, [filteredRecords]);
+
+  if (!supplier) {
+    return (
+      <div className="flex flex-col items-center justify-center min-h-screen p-4 md:p-8">
+        <h2 className="text-2xl font-bold mb-4">Supplier not found</h2>
+        <Button onClick={() => router.push('/')}>
+          <ArrowLeft className="mr-2 h-4 w-4" /> Go Back
+        </Button>
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex flex-col w-full min-h-screen p-4 md:p-8 space-y-8">
+      <header className="flex items-center justify-between">
+        <div className="flex items-center space-x-4">
+          <Button variant="outline" size="icon" onClick={() => router.push('/')}>
+            <ArrowLeft className="h-4 w-4" />
+          </Button>
+          <div>
+            <h1 className="text-3xl font-bold font-headline text-gray-800">{supplier.name}'s Profile</h1>
+            <p className="text-muted-foreground">Collection History</p>
+          </div>
+        </div>
+        <div>
+          <Popover>
+            <PopoverTrigger asChild>
+              <Button
+                id="date"
+                variant={"outline"}
+                className={cn(
+                  "w-[300px] justify-start text-left font-normal",
+                  !dateRange && "text-muted-foreground"
+                )}
+              >
+                <CalendarIcon className="mr-2 h-4 w-4" />
+                {dateRange?.from ? (
+                  dateRange.to ? (
+                    <>
+                      {format(dateRange.from, "LLL dd, y")} -{" "}
+                      {format(dateRange.to, "LLL dd, y")}
+                    </>
+                  ) : (
+                    format(dateRange.from, "LLL dd, y")
+                  )
+                ) : (
+                  <span>Pick a date range</span>
+                )}
+              </Button>
+            </PopoverTrigger>
+            <PopoverContent className="w-auto p-0" align="end">
+              <Calendar
+                initialFocus
+                mode="range"
+                defaultMonth={dateRange?.from}
+                selected={dateRange}
+                onSelect={setDateRange}
+                numberOfMonths={2}
+              />
+            </PopoverContent>
+          </Popover>
+        </div>
+      </header>
+      
+      <div className="grid gap-4 md:grid-cols-4">
+        <Card className="md:col-span-1">
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+            <CardTitle className="text-sm font-medium">Total in Range</CardTitle>
+            <Droplets className="h-4 w-4 text-muted-foreground" />
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold">{totalInRange.toFixed(2)} L</div>
+          </CardContent>
+        </Card>
+      </div>
+      
+      <Card className="shadow-lg rounded-xl">
+        <CardHeader>
+          <CardTitle>Collection History</CardTitle>
+          <CardDescription>
+            Showing records for the selected date range.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <div className="overflow-x-auto">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Date</TableHead>
+                  <TableHead>Morning (L)</TableHead>
+                  <TableHead>Evening (L)</TableHead>
+                  <TableHead>Daily Total (L)</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {filteredRecords.length > 0 ? (
+                  filteredRecords.map((record) => {
+                    const morning = parseFloat(record.morning) || 0;
+                    const evening = parseFloat(record.evening) || 0;
+                    const total = morning + evening;
+                    return (
+                      <TableRow key={record.date}>
+                        <TableCell className="font-medium">{format(parseISO(record.date), 'PPP')}</TableCell>
+                        <TableCell>{morning.toFixed(2)}</TableCell>
+                        <TableCell>{evening.toFixed(2)}</TableCell>
+                        <TableCell className="font-semibold">{total.toFixed(2)}</TableCell>
+                      </TableRow>
+                    );
+                  })
+                ) : (
+                  <TableRow>
+                    <TableCell colSpan={4} className="h-24 text-center">
+                      No records found for this period.
+                    </TableCell>
+                  </TableRow>
+                )}
+              </TableBody>
+            </Table>
+          </div>
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
+
+
+export default function SupplierProfilePage() {
+    return (
+        <DataProvider>
+            <SupplierProfile />
+        </DataProvider>
+    )
+}
