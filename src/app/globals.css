@@ -50,6 +50,7 @@ body {
   }
   body {
     @apply bg-background text-foreground;
+    background-image: radial-gradient(circle at top left, hsl(var(--secondary)), hsl(var(--background)));
   }
 }
 
