@@ -4,7 +4,7 @@
 import { useState, useMemo, useCallback, useEffect } from 'react';
 import Link from 'next/link';
 import { Calendar as CalendarIcon } from 'lucide-react';
-import { format } from 'date-fns';
+import { format, startOfDay, isBefore } from 'date-fns';
 import jsPDF from 'jspdf';
 import 'jspdf-autotable';
 import {
@@ -62,7 +62,6 @@ import {
   Eye,
   Download,
   Save,
-  Edit,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useData } from '@/hooks/use-data';
@@ -105,6 +104,8 @@ export default function MilkTracker() {
   
   const [isPreviewOpen, setIsPreviewOpen] = useState(false);
   const [savedStatus, setSavedStatus] = useState<Record<string, Record<number, { morning: boolean; evening: boolean }>>>({});
+
+  const isPastDate = useMemo(() => isBefore(startOfDay(date), startOfDay(new Date())), [date]);
 
   useEffect(() => {
     // Reset saved status when the date changes
@@ -158,16 +159,6 @@ export default function MilkTracker() {
     });
   };
   
-  const handleEdit = (id: number, period: 'morning' | 'evening') => {
-    setSavedStatus(prev => {
-        const newStatus = { ...prev };
-        if (!newStatus[formattedDate]) newStatus[formattedDate] = {};
-        if (!newStatus[formattedDate][id]) newStatus[formattedDate][id] = { morning: false, evening: false };
-        newStatus[formattedDate][id][period] = false;
-        return newStatus;
-    });
-  };
-
   const handleAddSupplier = () => {
     if (!newSupplierName.trim()) {
       toast({
@@ -285,7 +276,9 @@ export default function MilkTracker() {
           <div>
             <CardTitle>Daily Milk Collection</CardTitle>
             <CardDescription>
-              Input morning and evening milk quantities for each supplier.
+              {isPastDate
+                ? "Viewing records from a past date. Editing is disabled."
+                : "Input morning and evening milk quantities for each supplier."}
             </CardDescription>
           </div>
           <div className="flex space-x-2">
@@ -368,13 +361,9 @@ export default function MilkTracker() {
                               value={record.morning}
                               onChange={(e) => handleUpdateMilk(s.id, 'morning', e.target.value)}
                               className="w-24"
-                              disabled={isMorningSaved}
+                              disabled={isMorningSaved || isPastDate}
                             />
-                             {isMorningSaved ? (
-                                <Button variant="ghost" size="icon" onClick={() => handleEdit(s.id, 'morning')}>
-                                    <Edit className="h-4 w-4 text-accent-foreground" />
-                                </Button>
-                            ) : (
+                             {!isMorningSaved && !isPastDate && (
                                 <Button variant="ghost" size="icon" onClick={() => handleSaveChanges(s.id, s.name, 'morning')}>
                                     <Save className="h-4 w-4 text-accent-foreground" />
                                 </Button>
@@ -390,13 +379,9 @@ export default function MilkTracker() {
                               value={record.evening}
                               onChange={(e) => handleUpdateMilk(s.id, 'evening', e.target.value)}
                               className="w-24"
-                              disabled={isEveningSaved}
+                              disabled={isEveningSaved || isPastDate}
                             />
-                             {isEveningSaved ? (
-                                <Button variant="ghost" size="icon" onClick={() => handleEdit(s.id, 'evening')}>
-                                    <Edit className="h-4 w-4 text-accent-foreground" />
-                                </Button>
-                            ) : (
+                             {!isEveningSaved && !isPastDate && (
                                 <Button variant="ghost" size="icon" onClick={() => handleSaveChanges(s.id, s.name, 'evening')}>
                                     <Save className="h-4 w-4 text-accent-foreground" />
                                 </Button>
@@ -409,6 +394,7 @@ export default function MilkTracker() {
                             variant="ghost"
                             size="icon"
                             onClick={() => setSupplierToDelete(s)}
+                            disabled={isPastDate}
                           >
                             <Trash2 className="h-4 w-4 text-destructive" />
                           </Button>
@@ -490,5 +476,3 @@ export default function MilkTracker() {
     </div>
   );
 }
-
-    
