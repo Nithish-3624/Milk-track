@@ -75,7 +75,7 @@ const StatCard = ({
   value: string;
   icon: React.ElementType;
 }) => (
-  <Card>
+  <Card className="shadow-sm hover:shadow-md transition-shadow">
     <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
       <CardTitle className="text-sm font-medium">{title}</CardTitle>
       <Icon className="h-4 w-4 text-muted-foreground" />
@@ -108,9 +108,15 @@ export default function MilkTracker() {
   const isPastDate = useMemo(() => isBefore(startOfDay(date), startOfDay(new Date())), [date]);
 
   useEffect(() => {
-    // Reset saved status when the date changes
-    setSavedStatus({});
-  }, [date]);
+    const saved = localStorage.getItem('savedStatus');
+    if (saved) {
+        setSavedStatus(JSON.parse(saved));
+    }
+  }, []);
+
+  useEffect(() => {
+    localStorage.setItem('savedStatus', JSON.stringify(savedStatus));
+  }, [savedStatus]);
 
 
   const currentDayRecords = useMemo(() => {
@@ -180,7 +186,6 @@ export default function MilkTracker() {
 
   const handleDeleteSupplier = (id: number) => {
     setSuppliers(suppliers.filter(s => s.id !== id));
-    // Also remove their records for all dates
     setDailyRecords(prevRecords => {
       const newRecords = { ...prevRecords };
       Object.keys(newRecords).forEach(d => {
@@ -231,189 +236,193 @@ export default function MilkTracker() {
   
 
   return (
-    <div className="flex flex-col w-full min-h-screen p-4 md:p-8 space-y-8">
-      <header className="flex items-center justify-between">
-        <div className="flex items-center space-x-4">
-            <Milk className="h-10 w-10 text-primary" />
-            <div>
-            <h1 className="text-3xl font-bold font-headline text-gray-800">MilkTrack</h1>
-            <p className="text-muted-foreground">Your daily milk collection dashboard</p>
-            </div>
+    <div className="w-full min-h-screen bg-gray-50/50">
+      <div className="container mx-auto p-4 md:p-8 space-y-8">
+        <header className="flex items-center justify-between pb-4 border-b">
+          <div className="flex items-center space-x-4">
+              <div className="p-3 bg-primary/10 rounded-full">
+                <Milk className="h-8 w-8 text-primary" />
+              </div>
+              <div>
+                <h1 className="text-3xl font-bold text-gray-800">MilkTrack</h1>
+                <p className="text-muted-foreground">Your daily milk collection dashboard</p>
+              </div>
+          </div>
+          <Popover>
+              <PopoverTrigger asChild>
+              <Button
+                  variant={"outline"}
+                  className={cn(
+                  "w-[280px] justify-start text-left font-normal text-base py-6",
+                  !date && "text-muted-foreground"
+                  )}
+              >
+                  <CalendarIcon className="mr-2 h-4 w-4" />
+                  {date ? format(date, "PPP") : <span>Pick a date</span>}
+              </Button>
+              </PopoverTrigger>
+              <PopoverContent className="w-auto p-0">
+              <Calendar
+                  mode="single"
+                  selected={date}
+                  onSelect={(newDate) => setDate(newDate || new Date())}
+                  initialFocus
+              />
+              </PopoverContent>
+          </Popover>
+        </header>
+
+        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+          <StatCard title="Total Suppliers" value={suppliers.length.toString()} icon={Users} />
+          <StatCard title="Morning Collection" value={`${dailyTotals.morning.toFixed(2)} L`} icon={Sunrise} />
+          <StatCard title="Evening Collection" value={`${dailyTotals.evening.toFixed(2)} L`} icon={Sunset} />
+          <StatCard title="Grand Total" value={`${dailyTotals.grandTotal.toFixed(2)} L`} icon={Droplets} />
         </div>
-        <Popover>
-            <PopoverTrigger asChild>
-            <Button
-                variant={"outline"}
-                className={cn(
-                "w-[280px] justify-start text-left font-normal",
-                !date && "text-muted-foreground"
-                )}
-            >
-                <CalendarIcon className="mr-2 h-4 w-4" />
-                {date ? format(date, "PPP") : <span>Pick a date</span>}
-            </Button>
-            </PopoverTrigger>
-            <PopoverContent className="w-auto p-0">
-            <Calendar
-                mode="single"
-                selected={date}
-                onSelect={(newDate) => setDate(newDate || new Date())}
-                initialFocus
-            />
-            </PopoverContent>
-        </Popover>
-      </header>
 
-      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-        <StatCard title="Total Suppliers" value={suppliers.length.toString()} icon={Users} />
-        <StatCard title="Morning Collection" value={`${dailyTotals.morning.toFixed(2)} L`} icon={Sunrise} />
-        <StatCard title="Evening Collection" value={`${dailyTotals.evening.toFixed(2)} L`} icon={Sunset} />
-        <StatCard title="Grand Total" value={`${dailyTotals.grandTotal.toFixed(2)} L`} icon={Droplets} />
-      </div>
-
-      <Card className="shadow-lg rounded-xl">
-        <CardHeader className="flex flex-col md:flex-row md:items-center md:justify-between space-y-2 md:space-y-0">
-          <div>
-            <CardTitle>Daily Milk Collection</CardTitle>
-            <CardDescription>
-              {isPastDate
-                ? "Viewing records from a past date. Editing is disabled."
-                : "Input morning and evening milk quantities for each supplier."}
-            </CardDescription>
-          </div>
-          <div className="flex space-x-2">
-            <Dialog open={isAddDialogOpen} onOpenChange={setAddDialogOpen}>
-              <DialogTrigger asChild>
-                <Button>
-                  <Plus className="mr-2 h-4 w-4" /> Add Supplier
-                </Button>
-              </DialogTrigger>
-              <DialogContent className="sm:max-w-[425px]">
-                <DialogHeader>
-                  <DialogTitle>Add New Supplier</DialogTitle>
-                  <DialogDescription>
-                    Enter the name of the new supplier to add them to the list.
-                  </DialogDescription>
-                </DialogHeader>
-                <div className="grid gap-4 py-4">
-                  <div className="grid grid-cols-4 items-center gap-4">
-                    <Label htmlFor="name" className="text-right">
-                      Name
-                    </Label>
-                    <Input
-                      id="name"
-                      value={newSupplierName}
-                      onChange={(e) => setNewSupplierName(e.target.value)}
-                      className="col-span-3"
-                      placeholder="e.g. Anand Farms"
-                      onKeyDown={(e) => e.key === 'Enter' && handleAddSupplier()}
-                    />
+        <Card className="shadow-lg rounded-xl">
+          <CardHeader className="flex flex-col md:flex-row md:items-center md:justify-between space-y-2 md:space-y-0">
+            <div>
+              <CardTitle>Daily Milk Collection</CardTitle>
+              <CardDescription>
+                {isPastDate
+                  ? "Viewing records from a past date. Editing is disabled."
+                  : "Input morning and evening milk quantities for each supplier."}
+              </CardDescription>
+            </div>
+            <div className="flex space-x-2">
+              <Dialog open={isAddDialogOpen} onOpenChange={setAddDialogOpen}>
+                <DialogTrigger asChild>
+                  <Button>
+                    <Plus className="mr-2 h-4 w-4" /> Add Supplier
+                  </Button>
+                </DialogTrigger>
+                <DialogContent className="sm:max-w-[425px]">
+                  <DialogHeader>
+                    <DialogTitle>Add New Supplier</DialogTitle>
+                    <DialogDescription>
+                      Enter the name of the new supplier to add them to the list.
+                    </DialogDescription>
+                  </DialogHeader>
+                  <div className="grid gap-4 py-4">
+                    <div className="grid grid-cols-4 items-center gap-4">
+                      <Label htmlFor="name" className="text-right">
+                        Name
+                      </Label>
+                      <Input
+                        id="name"
+                        value={newSupplierName}
+                        onChange={(e) => setNewSupplierName(e.target.value)}
+                        className="col-span-3"
+                        placeholder="e.g. Anand Farms"
+                        onKeyDown={(e) => e.key === 'Enter' && handleAddSupplier()}
+                      />
+                    </div>
                   </div>
-                </div>
-                <DialogFooter>
-                  <Button type="submit" onClick={handleAddSupplier}>Add Supplier</Button>
-                </DialogFooter>
-              </DialogContent>
-            </Dialog>
-            <Button variant="outline" onClick={() => setIsPreviewOpen(true)} disabled={suppliers.length === 0}>
-              <Eye className="mr-2 h-4 w-4" /> Preview Report
-            </Button>
-            <Button variant="outline" onClick={generateAndExportPDF} disabled={suppliers.length === 0}>
-              <Download className="mr-2 h-4 w-4" /> Export PDF
-            </Button>
-          </div>
-        </CardHeader>
-        <CardContent>
-          <div className="overflow-x-auto">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead className="w-[30%]">Supplier Name</TableHead>
-                  <TableHead>Morning (L)</TableHead>
-                  <TableHead>Evening (L)</TableHead>
-                  <TableHead>Total (L)</TableHead>
-                  <TableHead className="text-right">Actions</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {suppliers.length > 0 ? (
-                  suppliers.map((s) => {
-                    const record = currentDayRecords[s.id] || { morning: '', evening: '' };
-                    const morningQty = parseFloat(record.morning) || 0;
-                    const eveningQty = parseFloat(record.evening) || 0;
-                    const total = morningQty + eveningQty;
-                    const isMorningSaved = savedStatus[formattedDate]?.[s.id]?.morning;
-                    const isEveningSaved = savedStatus[formattedDate]?.[s.id]?.evening;
-
-                    return (
-                      <TableRow key={s.id}>
-                        <TableCell className="font-medium">
-                          <Link href={`/suppliers/${s.id}`} className="hover:underline text-primary">
-                            {s.name}
-                          </Link>
-                        </TableCell>
-                        <TableCell>
-                          <div className="flex items-center space-x-2">
-                            <Input
-                              type="number"
-                              step="0.1"
-                              min="0"
-                              value={record.morning}
-                              onChange={(e) => handleUpdateMilk(s.id, 'morning', e.target.value)}
-                              className="w-24"
-                              disabled={isMorningSaved || isPastDate}
-                            />
-                             {!isMorningSaved && !isPastDate && (
-                                <Button variant="ghost" size="icon" onClick={() => handleSaveChanges(s.id, s.name, 'morning')}>
-                                    <Save className="h-4 w-4 text-accent-foreground" />
-                                </Button>
-                            )}
-                          </div>
-                        </TableCell>
-                        <TableCell>
-                          <div className="flex items-center space-x-2">
-                            <Input
-                              type="number"
-                              step="0.1"
-                              min="0"
-                              value={record.evening}
-                              onChange={(e) => handleUpdateMilk(s.id, 'evening', e.target.value)}
-                              className="w-24"
-                              disabled={isEveningSaved || isPastDate}
-                            />
-                             {!isEveningSaved && !isPastDate && (
-                                <Button variant="ghost" size="icon" onClick={() => handleSaveChanges(s.id, s.name, 'evening')}>
-                                    <Save className="h-4 w-4 text-accent-foreground" />
-                                </Button>
-                            )}
-                          </div>
-                        </TableCell>
-                        <TableCell className="font-semibold">{total.toFixed(2)}</TableCell>
-                        <TableCell className="text-right space-x-2">
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            onClick={() => setSupplierToDelete(s)}
-                            disabled={isPastDate}
-                          >
-                            <Trash2 className="h-4 w-4 text-destructive" />
-                          </Button>
-                        </TableCell>
-                      </TableRow>
-                    );
-                  })
-                ) : (
+                  <DialogFooter>
+                    <Button type="submit" onClick={handleAddSupplier}>Add Supplier</Button>
+                  </DialogFooter>
+                </DialogContent>
+              </Dialog>
+              <Button variant="outline" onClick={() => setIsPreviewOpen(true)} disabled={suppliers.length === 0}>
+                <Eye className="mr-2 h-4 w-4" /> Preview Report
+              </Button>
+              <Button variant="outline" onClick={generateAndExportPDF} disabled={suppliers.length === 0}>
+                <Download className="mr-2 h-4 w-4" /> Export PDF
+              </Button>
+            </div>
+          </CardHeader>
+          <CardContent>
+            <div className="overflow-x-auto">
+              <Table>
+                <TableHeader>
                   <TableRow>
-                    <TableCell colSpan={5} className="text-center h-24">
-                      No suppliers added yet.
-                    </TableCell>
+                    <TableHead className="w-[30%]">Supplier Name</TableHead>
+                    <TableHead>Morning (L)</TableHead>
+                    <TableHead>Evening (L)</TableHead>
+                    <TableHead>Total (L)</TableHead>
+                    <TableHead className="text-right">Actions</TableHead>
                   </TableRow>
-                )}
-              </TableBody>
-            </Table>
-          </div>
-        </CardContent>
-      </Card>
+                </TableHeader>
+                <TableBody>
+                  {suppliers.length > 0 ? (
+                    suppliers.map((s) => {
+                      const record = currentDayRecords[s.id] || { morning: '', evening: '' };
+                      const morningQty = parseFloat(record.morning) || 0;
+                      const eveningQty = parseFloat(record.evening) || 0;
+                      const total = morningQty + eveningQty;
+                      const isMorningSaved = savedStatus[formattedDate]?.[s.id]?.morning;
+                      const isEveningSaved = savedStatus[formattedDate]?.[s.id]?.evening;
+
+                      return (
+                        <TableRow key={s.id} className="even:bg-gray-50">
+                          <TableCell className="font-medium">
+                            <Link href={`/suppliers/${s.id}`} className="hover:underline text-primary">
+                              {s.name}
+                            </Link>
+                          </TableCell>
+                          <TableCell>
+                            <div className="flex items-center space-x-2">
+                              <Input
+                                type="number"
+                                step="0.1"
+                                min="0"
+                                value={record.morning}
+                                onChange={(e) => handleUpdateMilk(s.id, 'morning', e.target.value)}
+                                className="w-24"
+                                disabled={isMorningSaved || isPastDate}
+                              />
+                              {!isMorningSaved && !isPastDate && (
+                                  <Button variant="ghost" size="icon" onClick={() => handleSaveChanges(s.id, s.name, 'morning')}>
+                                      <Save className="h-4 w-4 text-gray-500 hover:text-primary" />
+                                  </Button>
+                              )}
+                            </div>
+                          </TableCell>
+                          <TableCell>
+                            <div className="flex items-center space-x-2">
+                              <Input
+                                type="number"
+                                step="0.1"
+                                min="0"
+                                value={record.evening}
+                                onChange={(e) => handleUpdateMilk(s.id, 'evening', e.target.value)}
+                                className="w-24"
+                                disabled={isEveningSaved || isPastDate}
+                              />
+                              {!isEveningSaved && !isPastDate && (
+                                  <Button variant="ghost" size="icon" onClick={() => handleSaveChanges(s.id, s.name, 'evening')}>
+                                      <Save className="h-4 w-4 text-gray-500 hover:text-primary" />
+                                  </Button>
+                              )}
+                            </div>
+                          </TableCell>
+                          <TableCell className="font-semibold">{total.toFixed(2)}</TableCell>
+                          <TableCell className="text-right space-x-2">
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              onClick={() => setSupplierToDelete(s)}
+                              disabled={isPastDate}
+                            >
+                              <Trash2 className="h-4 w-4 text-destructive" />
+                            </Button>
+                          </TableCell>
+                        </TableRow>
+                      );
+                    })
+                  ) : (
+                    <TableRow>
+                      <TableCell colSpan={5} className="text-center h-24">
+                        No suppliers added yet.
+                      </TableCell>
+                    </TableRow>
+                  )}
+                </TableBody>
+              </Table>
+            </div>
+          </CardContent>
+        </Card>
+      </div>
       
       <Dialog open={isPreviewOpen} onOpenChange={setIsPreviewOpen}>
         <DialogContent className="max-w-4xl">
