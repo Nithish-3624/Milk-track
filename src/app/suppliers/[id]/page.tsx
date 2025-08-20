@@ -3,13 +3,16 @@
 
 import { useState, useMemo } from 'react';
 import { useParams, useRouter } from 'next/navigation';
+import jsPDF from 'jspdf';
+import 'jspdf-autotable';
 import { DataProvider, useData } from '@/hooks/use-data';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Calendar } from '@/components/ui/calendar';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import { ArrowLeft, Calendar as CalendarIcon, Droplets, Database } from 'lucide-react';
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
+import { ArrowLeft, Calendar as CalendarIcon, Droplets, Database, Download } from 'lucide-react';
 import { DateRange } from 'react-day-picker';
 import { addDays, format, isAfter, isBefore, parseISO, startOfDay } from 'date-fns';
 import { cn } from '@/lib/utils';
@@ -26,6 +29,9 @@ function SupplierProfile() {
     from: addDays(new Date(), -30),
     to: new Date(),
   });
+
+  const [pdfPreviewUrl, setPdfPreviewUrl] = useState<string | null>(null);
+  const [isPreviewOpen, setIsPreviewOpen] = useState(false);
 
   const filteredRecords = useMemo(() => {
     if (!supplier) return [];
@@ -72,6 +78,56 @@ function SupplierProfile() {
     }, 0);
   }, [filteredRecords]);
 
+  const generatePDF = () => {
+    if (!supplier) return new jsPDF();
+    const doc = new jsPDF();
+    
+    doc.setFontSize(18);
+    doc.text(`${supplier.name}'s Collection Report`, 14, 22);
+    
+    doc.setFontSize(11);
+    doc.setTextColor(100);
+
+    const dateRangeText = dateRange?.from 
+      ? `Date Range: ${format(dateRange.from, 'PPP')} to ${dateRange.to ? format(dateRange.to, 'PPP') : 'Today'}`
+      : 'Date Range: All Time';
+    doc.text(dateRangeText, 14, 32);
+    doc.text(`Total in Range: ${totalInRange.toFixed(2)} L`, 14, 40);
+    doc.text(`All-Time Total: ${allTimeTotal.toFixed(2)} L`, 14, 48);
+
+
+    const tableColumn = ['Date', 'Morning (L)', 'Evening (L)', 'Daily Total (L)'];
+    const tableRows: (string | number)[][] = [];
+
+    filteredRecords.forEach(record => {
+      const morning = parseFloat(record.morning) || 0;
+      const evening = parseFloat(record.evening) || 0;
+      const total = morning + evening;
+      const row = [format(parseISO(record.date), 'PPP'), morning.toFixed(2), evening.toFixed(2), total.toFixed(2)];
+      tableRows.push(row);
+    });
+
+    (doc as any).autoTable({
+      head: [tableColumn],
+      body: tableRows,
+      startY: 56,
+      headStyles: { fillColor: [22, 163, 74] },
+    });
+    
+    return doc;
+  };
+
+  const handlePreviewPDF = () => {
+    const doc = generatePDF();
+    setPdfPreviewUrl(doc.output('datauristring'));
+    setIsPreviewOpen(true);
+  };
+
+  const handleDownloadPDF = () => {
+    const doc = generatePDF();
+    doc.save(`${supplier?.name}_collection_${format(new Date(), 'yyyy-MM-dd')}.pdf`);
+  };
+
   if (!supplier) {
     return (
       <div className="flex flex-col items-center justify-center min-h-screen p-4 md:p-8">
@@ -84,124 +140,156 @@ function SupplierProfile() {
   }
 
   return (
-    <div className="flex flex-col w-full min-h-screen p-4 md:p-8 space-y-8">
-      <header className="flex items-center justify-between">
-        <div className="flex items-center space-x-4">
-          <Button variant="outline" size="icon" onClick={() => router.push('/')}>
-            <ArrowLeft className="h-4 w-4" />
-          </Button>
-          <div>
-            <h1 className="text-3xl font-bold font-headline text-gray-800">{supplier.name}'s Profile</h1>
-            <p className="text-muted-foreground">View their complete collection history</p>
+    <>
+      <div className="flex flex-col w-full min-h-screen p-4 md:p-8 space-y-8">
+        <header className="flex items-center justify-between">
+          <div className="flex items-center space-x-4">
+            <Button variant="outline" size="icon" onClick={() => router.push('/')}>
+              <ArrowLeft className="h-4 w-4" />
+            </Button>
+            <div>
+              <h1 className="text-3xl font-bold font-headline text-gray-800">{supplier.name}'s Profile</h1>
+              <p className="text-muted-foreground">View their complete collection history</p>
+            </div>
           </div>
-        </div>
-        <div>
-          <Popover>
-            <PopoverTrigger asChild>
-              <Button
-                id="date"
-                variant={"outline"}
-                className={cn(
-                  "w-[300px] justify-start text-left font-normal",
-                  !dateRange && "text-muted-foreground"
-                )}
-              >
-                <CalendarIcon className="mr-2 h-4 w-4" />
-                {dateRange?.from ? (
-                  dateRange.to ? (
-                    <>
-                      {format(dateRange.from, "LLL dd, y")} -{" "}
-                      {format(dateRange.to, "LLL dd, y")}
-                    </>
+          <div className='flex items-center space-x-2'>
+            <Popover>
+              <PopoverTrigger asChild>
+                <Button
+                  id="date"
+                  variant={"outline"}
+                  className={cn(
+                    "w-[300px] justify-start text-left font-normal",
+                    !dateRange && "text-muted-foreground"
+                  )}
+                >
+                  <CalendarIcon className="mr-2 h-4 w-4" />
+                  {dateRange?.from ? (
+                    dateRange.to ? (
+                      <>
+                        {format(dateRange.from, "LLL dd, y")} -{" "}
+                        {format(dateRange.to, "LLL dd, y")}
+                      </>
+                    ) : (
+                      format(dateRange.from, "LLL dd, y")
+                    )
                   ) : (
-                    format(dateRange.from, "LLL dd, y")
-                  )
-                ) : (
-                  <span>Pick a date range</span>
-                )}
-              </Button>
-            </PopoverTrigger>
-            <PopoverContent className="w-auto p-0" align="end">
-              <Calendar
-                initialFocus
-                mode="range"
-                defaultMonth={dateRange?.from}
-                selected={dateRange}
-                onSelect={setDateRange}
-                numberOfMonths={2}
-              />
-            </PopoverContent>
-          </Popover>
+                    <span>Pick a date range</span>
+                  )}
+                </Button>
+              </PopoverTrigger>
+              <PopoverContent className="w-auto p-0" align="end">
+                <Calendar
+                  initialFocus
+                  mode="range"
+                  defaultMonth={dateRange?.from}
+                  selected={dateRange}
+                  onSelect={setDateRange}
+                  numberOfMonths={2}
+                />
+              </PopoverContent>
+            </Popover>
+             <Button variant="outline" onClick={handlePreviewPDF}>
+              <Download className="mr-2 h-4 w-4" /> Export PDF
+            </Button>
+          </div>
+        </header>
+        
+        <div className="grid gap-4 md:grid-cols-4">
+          <Card className="md:col-span-1">
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+              <CardTitle className="text-sm font-medium">Total in Range</CardTitle>
+              <Droplets className="h-4 w-4 text-muted-foreground" />
+            </CardHeader>
+            <CardContent>
+              <div className="text-2xl font-bold">{totalInRange.toFixed(2)} L</div>
+            </CardContent>
+          </Card>
+          <Card className="md:col-span-1">
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+              <CardTitle className="text-sm font-medium">All-Time Total</CardTitle>
+              <Database className="h-4 w-4 text-muted-foreground" />
+            </CardHeader>
+            <CardContent>
+              <div className="text-2xl font-bold">{allTimeTotal.toFixed(2)} L</div>
+            </CardContent>
+          </Card>
         </div>
-      </header>
-      
-      <div className="grid gap-4 md:grid-cols-4">
-        <Card className="md:col-span-1">
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Total in Range</CardTitle>
-            <Droplets className="h-4 w-4 text-muted-foreground" />
+        
+        <Card className="shadow-lg rounded-xl">
+          <CardHeader>
+            <CardTitle>Collection History</CardTitle>
+            <CardDescription>
+              Showing records for the selected date range. Clear the date picker to see all records.
+            </CardDescription>
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">{totalInRange.toFixed(2)} L</div>
-          </CardContent>
-        </Card>
-        <Card className="md:col-span-1">
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">All-Time Total</CardTitle>
-            <Database className="h-4 w-4 text-muted-foreground" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">{allTimeTotal.toFixed(2)} L</div>
+            <div className="overflow-x-auto">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Date</TableHead>
+                    <TableHead>Morning (L)</TableHead>
+                    <TableHead>Evening (L)</TableHead>
+                    <TableHead>Daily Total (L)</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {filteredRecords.length > 0 ? (
+                    filteredRecords.map((record) => {
+                      const morning = parseFloat(record.morning) || 0;
+                      const evening = parseFloat(record.evening) || 0;
+                      const total = morning + evening;
+                      return (
+                        <TableRow key={record.date}>
+                          <TableCell className="font-medium">{format(parseISO(record.date), 'PPP')}</TableCell>
+                          <TableCell>{morning.toFixed(2)}</TableCell>
+                          <TableCell>{evening.toFixed(2)}</TableCell>
+                          <TableCell className="font-semibold">{total.toFixed(2)}</TableCell>
+                        </TableRow>
+                      );
+                    })
+                  ) : (
+                    <TableRow>
+                      <TableCell colSpan={4} className="h-24 text-center">
+                        No records found for this period.
+                      </TableCell>
+                    </TableRow>
+                  )}
+                </TableBody>
+              </Table>
+            </div>
           </CardContent>
         </Card>
       </div>
-      
-      <Card className="shadow-lg rounded-xl">
-        <CardHeader>
-          <CardTitle>Collection History</CardTitle>
-          <CardDescription>
-            Showing records for the selected date range. Clear the date picker to see all records.
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <div className="overflow-x-auto">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Date</TableHead>
-                  <TableHead>Morning (L)</TableHead>
-                  <TableHead>Evening (L)</TableHead>
-                  <TableHead>Daily Total (L)</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {filteredRecords.length > 0 ? (
-                  filteredRecords.map((record) => {
-                    const morning = parseFloat(record.morning) || 0;
-                    const evening = parseFloat(record.evening) || 0;
-                    const total = morning + evening;
-                    return (
-                      <TableRow key={record.date}>
-                        <TableCell className="font-medium">{format(parseISO(record.date), 'PPP')}</TableCell>
-                        <TableCell>{morning.toFixed(2)}</TableCell>
-                        <TableCell>{evening.toFixed(2)}</TableCell>
-                        <TableCell className="font-semibold">{total.toFixed(2)}</TableCell>
-                      </TableRow>
-                    );
-                  })
-                ) : (
-                  <TableRow>
-                    <TableCell colSpan={4} className="h-24 text-center">
-                      No records found for this period.
-                    </TableCell>
-                  </TableRow>
-                )}
-              </TableBody>
-            </Table>
+
+      <Dialog open={isPreviewOpen} onOpenChange={setIsPreviewOpen}>
+        <DialogContent className="max-w-4xl h-[90vh]">
+          <DialogHeader>
+            <DialogTitle>PDF Preview</DialogTitle>
+            <DialogDescription>
+              Review the document below. You can download it using the button.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="h-full flex-grow border rounded-md">
+            {pdfPreviewUrl && (
+              <iframe
+                src={pdfPreviewUrl}
+                className="w-full h-full"
+                title="PDF Preview"
+              />
+            )}
           </div>
-        </CardContent>
-      </Card>
-    </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setIsPreviewOpen(false)}>Close</Button>
+            <Button onClick={handleDownloadPDF}>
+              <Download className="mr-2 h-4 w-4" />
+              Download PDF
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </>
   );
 }
 
@@ -213,5 +301,4 @@ export default function SupplierProfilePage() {
         </DataProvider>
     )
 }
-
-    
+ 
