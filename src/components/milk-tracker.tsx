@@ -54,7 +54,6 @@ import { useToast } from "@/hooks/use-toast";
 import {
   Milk,
   Plus,
-  Download,
   Trash2,
   Users,
   Sunrise,
@@ -101,7 +100,6 @@ export default function MilkTracker() {
   const [supplierToDelete, setSupplierToDelete] = useState<any | null>(null);
   const { toast } = useToast();
   
-  const [pdfInstance, setPdfInstance] = useState<jsPDF | null>(null);
   const [pdfPreviewUrl, setPdfPreviewUrl] = useState<string | null>(null);
   const [isPreviewOpen, setIsPreviewOpen] = useState(false);
 
@@ -110,6 +108,19 @@ export default function MilkTracker() {
     return dailyRecords[formattedDate] || {};
   }, [dailyRecords, formattedDate]);
 
+  const dailyTotals = useMemo(() => {
+    return Object.values(currentDayRecords).reduce(
+      (acc, record) => {
+        const morning = parseFloat(record.morning) || 0;
+        const evening = parseFloat(record.evening) || 0;
+        acc.morning += morning;
+        acc.evening += evening;
+        acc.grandTotal += morning + evening;
+        return acc;
+      },
+      { morning: 0, evening: 0, grandTotal: 0 }
+    );
+  }, [currentDayRecords]);
 
   const handleUpdateMilk = (id: number, period: 'morning' | 'evening', value: string) => {
     setDailyRecords(prevRecords => {
@@ -192,31 +203,10 @@ export default function MilkTracker() {
       headStyles: { fillColor: [22, 163, 74] },
     });
     
-    setPdfInstance(doc);
     setPdfPreviewUrl(doc.output('datauristring'));
     setIsPreviewOpen(true);
   }, [date, suppliers, currentDayRecords, dailyTotals]);
   
-  const handleDownloadPDF = () => {
-    if (!pdfInstance) return;
-    pdfInstance.save(`milk_collection_${formattedDate}.pdf`);
-    setIsPreviewOpen(false);
-  };
-  
-  const dailyTotals = useMemo(() => {
-    return Object.values(currentDayRecords).reduce(
-      (acc, record) => {
-        const morning = parseFloat(record.morning) || 0;
-        const evening = parseFloat(record.evening) || 0;
-        acc.morning += morning;
-        acc.evening += evening;
-        acc.grandTotal += morning + evening;
-        return acc;
-      },
-      { morning: 0, evening: 0, grandTotal: 0 }
-    );
-  }, [currentDayRecords]);
-
 
   return (
     <div className="flex flex-col w-full min-h-screen p-4 md:p-8 space-y-8">
@@ -383,7 +373,7 @@ export default function MilkTracker() {
           <DialogHeader>
             <DialogTitle>PDF Preview</DialogTitle>
             <DialogDescription>
-              Review the document below. You can accept and export it as a PDF.
+              This is a preview of the daily collection report.
             </DialogDescription>
           </DialogHeader>
           <div className="h-full flex-grow border rounded-md">
@@ -396,11 +386,7 @@ export default function MilkTracker() {
             )}
           </div>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setIsPreviewOpen(false)}>Cancel</Button>
-            <Button onClick={handleDownloadPDF}>
-              <Download className="mr-2 h-4 w-4" />
-              Accept & Export
-            </Button>
+            <Button variant="outline" onClick={() => setIsPreviewOpen(false)}>Close</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
