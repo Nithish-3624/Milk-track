@@ -137,12 +137,12 @@ export default function MilkTracker() {
     });
   };
   
-  const handleSaveChanges = (supplierName: string) => {
+  const handleSaveChanges = (supplierName: string, period: 'Morning' | 'Evening') => {
     // Data is already saved on change due to the state management with localStorage
     // This function just provides user feedback
     toast({
         title: "Saved!",
-        description: `Changes for ${supplierName} have been saved.`,
+        description: `${period} changes for ${supplierName} have been saved.`,
     });
   };
 
@@ -313,7 +313,7 @@ export default function MilkTracker() {
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead className="w-[40%]">Supplier Name</TableHead>
+                  <TableHead className="w-[30%]">Supplier Name</TableHead>
                   <TableHead>Morning (L)</TableHead>
                   <TableHead>Evening (L)</TableHead>
                   <TableHead>Total (L)</TableHead>
@@ -335,34 +335,37 @@ export default function MilkTracker() {
                           </Link>
                         </TableCell>
                         <TableCell>
-                          <Input
-                            type="number"
-                            step="0.1"
-                            min="0"
-                            value={record.morning}
-                            onChange={(e) => handleUpdateMilk(s.id, 'morning', e.target.value)}
-                            className="w-24"
-                          />
+                          <div className="flex items-center space-x-2">
+                            <Input
+                              type="number"
+                              step="0.1"
+                              min="0"
+                              value={record.morning}
+                              onChange={(e) => handleUpdateMilk(s.id, 'morning', e.target.value)}
+                              className="w-24"
+                            />
+                            <Button variant="ghost" size="icon" onClick={() => handleSaveChanges(s.name, 'Morning')}>
+                                <Save className="h-4 w-4 text-accent-foreground" />
+                            </Button>
+                          </div>
                         </TableCell>
                         <TableCell>
-                          <Input
-                            type="number"
-                            step="0.1"
-                            min="0"
-                            value={record.evening}
-                            onChange={(e) => handleUpdateMilk(s.id, 'evening', e.target.value)}
-                            className="w-24"
-                          />
+                          <div className="flex items-center space-x-2">
+                            <Input
+                              type="number"
+                              step="0.1"
+                              min="0"
+                              value={record.evening}
+                              onChange={(e) => handleUpdateMilk(s.id, 'evening', e.target.value)}
+                              className="w-24"
+                            />
+                            <Button variant="ghost" size="icon" onClick={() => handleSaveChanges(s.name, 'Evening')}>
+                                <Save className="h-4 w-4 text-accent-foreground" />
+                            </Button>
+                          </div>
                         </TableCell>
                         <TableCell className="font-semibold">{total.toFixed(2)}</TableCell>
                         <TableCell className="text-right space-x-2">
-                           <Button
-                            variant="ghost"
-                            size="icon"
-                            onClick={() => handleSaveChanges(s.name)}
-                          >
-                            <Save className="h-4 w-4 text-accent-foreground" />
-                          </Button>
                           <Button
                             variant="ghost"
                             size="icon"
