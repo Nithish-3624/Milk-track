@@ -61,6 +61,7 @@ import {
   Droplets,
   Eye,
   Download,
+  Save,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useData } from '@/hooks/use-data';
@@ -133,6 +134,15 @@ export default function MilkTracker() {
       }
       newRecords[formattedDate][id][period] = value;
       return newRecords;
+    });
+  };
+  
+  const handleSaveChanges = (supplierName: string) => {
+    // Data is already saved on change due to the state management with localStorage
+    // This function just provides user feedback
+    toast({
+        title: "Saved!",
+        description: `Changes for ${supplierName} have been saved.`,
     });
   };
 
@@ -345,7 +355,14 @@ export default function MilkTracker() {
                           />
                         </TableCell>
                         <TableCell className="font-semibold">{total.toFixed(2)}</TableCell>
-                        <TableCell className="text-right">
+                        <TableCell className="text-right space-x-2">
+                           <Button
+                            variant="ghost"
+                            size="icon"
+                            onClick={() => handleSaveChanges(s.name)}
+                          >
+                            <Save className="h-4 w-4 text-accent-foreground" />
+                          </Button>
                           <Button
                             variant="ghost"
                             size="icon"
@@ -431,5 +448,3 @@ export default function MilkTracker() {
     </div>
   );
 }
-
-    
