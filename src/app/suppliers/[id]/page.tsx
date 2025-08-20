@@ -114,7 +114,7 @@ function SupplierProfile() {
       const evening = parseFloat(record.evening) || 0;
       const total = morning + evening;
       const amount = total * milkPrice;
-      const row = [format(parseISO(record.date), 'PPP'), morning.toFixed(2), evening.toFixed(2), total.toFixed(2), amount.toFixed(2)];
+      const row = [format(parseISO(record.date), 'PPP'), morning.toFixed(2), evening.toFixed(2), total.toFixed(2), `₹${amount.toFixed(2)}`];
       tableRows.push(row);
     });
 
@@ -141,7 +141,7 @@ function SupplierProfile() {
 
   return (
     <>
-      <div className="w-full min-h-screen bg-gray-50/50">
+      <div className="w-full min-h-screen">
         <main className="container mx-auto p-4 md:p-8 space-y-8">
             <header className="flex items-center justify-between pb-4 border-b">
               <div className="flex items-center space-x-4">
@@ -270,7 +270,7 @@ function SupplierProfile() {
                               <TableCell>{morning.toFixed(2)}</TableCell>
                               <TableCell>{evening.toFixed(2)}</TableCell>
                               <TableCell className="font-semibold">{total.toFixed(2)}</TableCell>
-                              <TableCell className="font-semibold">{amount.toFixed(2)}</TableCell>
+                              <TableCell className="font-semibold">₹{amount.toFixed(2)}</TableCell>
                             </TableRow>
                           );
                         })
@@ -346,7 +346,7 @@ function SupplierProfile() {
                           <TableCell>{morning.toFixed(2)}</TableCell>
                           <TableCell>{evening.toFixed(2)}</TableCell>
                           <TableCell className="font-semibold">{total.toFixed(2)}</TableCell>
-                          <TableCell className="font-semibold">{amount.toFixed(2)}</TableCell>
+                          <TableCell className="font-semibold">₹{amount.toFixed(2)}</TableCell>
                         </TableRow>
                       );
                     })
@@ -402,3 +402,5 @@ export default function SupplierProfilePage() {
         </DataProvider>
     )
 }
+
+    

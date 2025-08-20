@@ -7,9 +7,11 @@ import { DataProvider } from '@/hooks/use-data';
 export default function Home() {
   return (
     <DataProvider>
-      <main className="min-h-screen bg-background text-foreground">
+      <main className="min-h-screen">
         <MilkTracker />
       </main>
     </DataProvider>
   );
 }
+
+    

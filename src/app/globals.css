@@ -8,24 +8,24 @@ body {
 
 @layer base {
   :root {
-    --background: 210 40% 98%;
-    --foreground: 210 40% 3.9%;
-    --card: 210 40% 98%;
-    --card-foreground: 210 40% 3.9%;
-    --popover: 210 40% 98%;
-    --popover-foreground: 210 40% 3.9%;
+    --background: 220 20% 98%;
+    --foreground: 220 10% 20%;
+    --card: 0 0% 100%;
+    --card-foreground: 220 10% 20%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 220 10% 20%;
     --primary: 221.2 83.2% 53.3%;
-    --primary-foreground: 210 40% 98%;
-    --secondary: 210 40% 96.1%;
-    --secondary-foreground: 210 40% 9.8%;
-    --muted: 210 40% 96.1%;
-    --muted-foreground: 210 40% 46.1%;
-    --accent: 210 40% 96.1%;
-    --accent-foreground: 210 40% 9.8%;
+    --primary-foreground: 0 0% 98%;
+    --secondary: 220 14.3% 95.9%;
+    --secondary-foreground: 220 10% 20%;
+    --muted: 220 14.3% 95.9%;
+    --muted-foreground: 220 9% 45%;
+    --accent: 220 14.3% 95.9%;
+    --accent-foreground: 220 10% 20%;
     --destructive: 0 84.2% 60.2%;
-    --destructive-foreground: 210 40% 98%;
-    --border: 210 40% 89.8%;
-    --input: 210 40% 89.8%;
+    --destructive-foreground: 0 0% 98%;
+    --border: 220 13% 91%;
+    --input: 220 13% 91%;
     --ring: 221.2 83.2% 53.3%;
     --radius: 0.5rem;
     --chart-1: 12 76% 61%;
@@ -64,3 +64,5 @@ body {
     transform: translateZ(20px) rotateX(5deg) rotateY(5deg);
     @apply shadow-2xl;
 }
+
+    
