@@ -12,7 +12,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { Calendar } from '@/components/ui/calendar';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
-import { ArrowLeft, Calendar as CalendarIcon, Droplets, Database, Download, Eye } from 'lucide-react';
+import { ArrowLeft, Calendar as CalendarIcon, Droplets, Database, Eye } from 'lucide-react';
 import { DateRange } from 'react-day-picker';
 import { addDays, format, isAfter, isBefore, parseISO, startOfDay } from 'date-fns';
 import { cn } from '@/lib/utils';
@@ -30,7 +30,6 @@ function SupplierProfile() {
     to: new Date(),
   });
 
-  const [pdfInstance, setPdfInstance] = useState<jsPDF | null>(null);
   const [pdfPreviewUrl, setPdfPreviewUrl] = useState<string | null>(null);
   const [isPreviewOpen, setIsPreviewOpen] = useState(false);
 
@@ -115,17 +114,9 @@ function SupplierProfile() {
       headStyles: { fillColor: [22, 163, 74] },
     });
     
-    setPdfInstance(doc);
     setPdfPreviewUrl(doc.output('datauristring'));
     setIsPreviewOpen(true);
   }, [supplier, dateRange, filteredRecords, totalInRange, allTimeTotal]);
-
-
-  const handleDownloadPDF = () => {
-    if (!pdfInstance || !supplier) return;
-    pdfInstance.save(`${supplier.name}_collection_${format(new Date(), 'yyyy-MM-dd')}.pdf`);
-    setIsPreviewOpen(false);
-  };
 
   if (!supplier) {
     return (
@@ -267,7 +258,7 @@ function SupplierProfile() {
           <DialogHeader>
             <DialogTitle>PDF Preview</DialogTitle>
             <DialogDescription>
-              Review the document below. You can accept and export it as a PDF.
+              This is a preview of the collection report for {supplier.name}.
             </DialogDescription>
           </DialogHeader>
           <div className="h-full flex-grow border rounded-md">
@@ -280,11 +271,7 @@ function SupplierProfile() {
             )}
           </div>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setIsPreviewOpen(false)}>Cancel</Button>
-            <Button onClick={handleDownloadPDF}>
-              <Download className="mr-2 h-4 w-4" />
-              Accept & Export
-            </Button>
+            <Button variant="outline" onClick={() => setIsPreviewOpen(false)}>Close</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
