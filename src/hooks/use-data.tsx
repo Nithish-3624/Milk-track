@@ -23,6 +23,8 @@ interface DataContextProps {
   setSuppliers: React.Dispatch<React.SetStateAction<Supplier[]>>;
   dailyRecords: DailyRecord;
   setDailyRecords: React.Dispatch<React.SetStateAction<DailyRecord>>;
+  milkPrice: number;
+  setMilkPrice: React.Dispatch<React.SetStateAction<number>>;
 }
 
 const DataContext = createContext<DataContextProps | undefined>(undefined);
@@ -46,29 +48,36 @@ const initialRecords: DailyRecord = {
   }
 };
 
+const initialMilkPrice = 40.0;
+
 
 export const DataProvider = ({ children }: { children: ReactNode }) => {
   const [suppliers, setSuppliers] = useState<Supplier[]>([]);
   const [dailyRecords, setDailyRecords] = useState<DailyRecord>({});
+  const [milkPrice, setMilkPrice] = useState<number>(initialMilkPrice);
   const [isLoaded, setIsLoaded] = useState(false);
 
   useEffect(() => {
     try {
       const storedSuppliers = localStorage.getItem('suppliers');
       const storedRecords = localStorage.getItem('dailyRecords');
+      const storedPrice = localStorage.getItem('milkPrice');
 
       if (storedSuppliers && storedRecords) {
         setSuppliers(JSON.parse(storedSuppliers));
         setDailyRecords(JSON.parse(storedRecords));
+        setMilkPrice(storedPrice ? parseFloat(storedPrice) : initialMilkPrice);
       } else {
         // Initialize with default data if nothing in localStorage
         setSuppliers(initialSuppliers);
         setDailyRecords(initialRecords);
+        setMilkPrice(initialMilkPrice);
       }
     } catch (error) {
         // Fallback to initial data if localStorage fails
         setSuppliers(initialSuppliers);
         setDailyRecords(initialRecords);
+        setMilkPrice(initialMilkPrice);
     }
     setIsLoaded(true);
   }, []);
@@ -93,12 +102,26 @@ export const DataProvider = ({ children }: { children: ReactNode }) => {
     }
   }, [dailyRecords, isLoaded]);
 
+  useEffect(() => {
+    if (isLoaded) {
+        try {
+            localStorage.setItem('milkPrice', milkPrice.toString());
+        } catch (error) {
+            console.error("Failed to save milk price to localStorage", error);
+        }
+    }
+  }, [milkPrice, isLoaded]);
+
   if (!isLoaded) {
-    return <div>Loading...</div>; // Or a proper loading spinner
+    return (
+        <div className="flex items-center justify-center min-h-screen">
+            <div className="text-xl font-semibold">Loading...</div>
+        </div>
+    );
   }
 
   return (
-    <DataContext.Provider value={{ suppliers, setSuppliers, dailyRecords, setDailyRecords }}>
+    <DataContext.Provider value={{ suppliers, setSuppliers, dailyRecords, setDailyRecords, milkPrice, setMilkPrice }}>
       {children}
     </DataContext.Provider>
   );

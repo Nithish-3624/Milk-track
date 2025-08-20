@@ -63,6 +63,7 @@ import {
   Download,
   Save,
   Pencil,
+  IndianRupee,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useData } from '@/hooks/use-data';
@@ -92,7 +93,9 @@ export default function MilkTracker() {
     suppliers, 
     setSuppliers, 
     dailyRecords, 
-    setDailyRecords 
+    setDailyRecords,
+    milkPrice,
+    setMilkPrice
   } = useData();
   
   const [date, setDate] = useState<Date>(new Date());
@@ -125,7 +128,7 @@ export default function MilkTracker() {
   }, [dailyRecords, formattedDate]);
 
   const dailyTotals = useMemo(() => {
-    return Object.values(currentDayRecords).reduce(
+    const totals = Object.values(currentDayRecords).reduce(
       (acc, record) => {
         const morning = parseFloat(record.morning) || 0;
         const evening = parseFloat(record.evening) || 0;
@@ -136,7 +139,11 @@ export default function MilkTracker() {
       },
       { morning: 0, evening: 0, grandTotal: 0 }
     );
-  }, [currentDayRecords]);
+    return {
+      ...totals,
+      totalAmount: totals.grandTotal * milkPrice,
+    };
+  }, [currentDayRecords, milkPrice]);
 
   const handleUpdateMilk = (id: number, period: 'morning' | 'evening', value: string) => {
     setDailyRecords(prevRecords => {
@@ -165,16 +172,6 @@ export default function MilkTracker() {
         return newStatus;
     });
   };
-
-  const handleEdit = (id: number, period: 'morning' | 'evening') => {
-    setSavedStatus(prev => {
-        const newStatus = { ...prev };
-        if (newStatus[formattedDate] && newStatus[formattedDate][id]) {
-            newStatus[formattedDate][id][period] = false;
-        }
-        return newStatus;
-    });
-  }
   
   const handleAddSupplier = () => {
     if (!newSupplierName.trim()) {
@@ -219,11 +216,14 @@ export default function MilkTracker() {
     
     doc.setFontSize(11);
     doc.setTextColor(100);
-    doc.text(`Total Morning Collection: ${dailyTotals.morning.toFixed(2)} L`, 14, 32);
-    doc.text(`Total Evening Collection: ${dailyTotals.evening.toFixed(2)} L`, 80, 32);
-    doc.text(`Grand Total: ${dailyTotals.grandTotal.toFixed(2)} L`, 140, 32);
+    doc.text(`Price per Liter: ₹${milkPrice.toFixed(2)}`, 14, 32);
+    doc.text(`Total Morning: ${dailyTotals.morning.toFixed(2)} L`, 14, 40);
+    doc.text(`Total Evening: ${dailyTotals.evening.toFixed(2)} L`, 80, 40);
+    doc.text(`Grand Total: ${dailyTotals.grandTotal.toFixed(2)} L`, 140, 40);
+    doc.text(`Total Amount: ₹${dailyTotals.totalAmount.toFixed(2)}`, 14, 48);
 
-    const tableColumn = ['Supplier Name', 'Morning (L)', 'Evening (L)', 'Total (L)'];
+
+    const tableColumn = ['Supplier', 'Morning (L)', 'Evening (L)', 'Total (L)', 'Amount (₹)'];
     const tableRows: (string | number)[][] = [];
 
     suppliers.forEach(s => {
@@ -231,19 +231,20 @@ export default function MilkTracker() {
       const morning = parseFloat(record.morning) || 0;
       const evening = parseFloat(record.evening) || 0;
       const total = morning + evening;
-      const row = [s.name, morning.toFixed(2), evening.toFixed(2), total.toFixed(2)];
+      const amount = total * milkPrice;
+      const row = [s.name, morning.toFixed(2), evening.toFixed(2), total.toFixed(2), amount.toFixed(2)];
       tableRows.push(row);
     });
 
     (doc as any).autoTable({
       head: [tableColumn],
       body: tableRows,
-      startY: 40,
-      headStyles: { fillColor: [22, 163, 74] },
+      startY: 56,
+      headStyles: { fillColor: [37, 99, 235] },
     });
     
     doc.save(`milk_collection_report_${formattedDate}.pdf`);
-  }, [date, suppliers, currentDayRecords, dailyTotals, formattedDate]);
+  }, [date, suppliers, currentDayRecords, dailyTotals, formattedDate, milkPrice]);
   
 
   return (
@@ -259,35 +260,50 @@ export default function MilkTracker() {
                 <p className="text-muted-foreground">Your daily milk collection dashboard</p>
               </div>
           </div>
-          <Popover>
-              <PopoverTrigger asChild>
-              <Button
-                  variant={"outline"}
-                  className={cn(
-                  "w-[280px] justify-start text-left font-normal text-base py-6",
-                  !date && "text-muted-foreground"
-                  )}
-              >
-                  <CalendarIcon className="mr-2 h-4 w-4" />
-                  {date ? format(date, "PPP") : <span>Pick a date</span>}
-              </Button>
-              </PopoverTrigger>
-              <PopoverContent className="w-auto p-0">
-              <Calendar
-                  mode="single"
-                  selected={date}
-                  onSelect={(newDate) => setDate(newDate || new Date())}
-                  initialFocus
-              />
-              </PopoverContent>
-          </Popover>
+          <div className="flex items-center space-x-4">
+            <div className="flex items-center space-x-2">
+                <Label htmlFor="milkPrice" className="text-sm font-medium">Price/L (₹):</Label>
+                <Input
+                    id="milkPrice"
+                    type="number"
+                    step="0.01"
+                    min="0"
+                    value={milkPrice}
+                    onChange={(e) => setMilkPrice(parseFloat(e.target.value) || 0)}
+                    className="w-24 h-10"
+                />
+            </div>
+            <Popover>
+                <PopoverTrigger asChild>
+                <Button
+                    variant={"outline"}
+                    className={cn(
+                    "w-[280px] justify-start text-left font-normal text-base py-6",
+                    !date && "text-muted-foreground"
+                    )}
+                >
+                    <CalendarIcon className="mr-2 h-4 w-4" />
+                    {date ? format(date, "PPP") : <span>Pick a date</span>}
+                </Button>
+                </PopoverTrigger>
+                <PopoverContent className="w-auto p-0">
+                <Calendar
+                    mode="single"
+                    selected={date}
+                    onSelect={(newDate) => setDate(newDate || new Date())}
+                    initialFocus
+                />
+                </PopoverContent>
+            </Popover>
+          </div>
         </header>
 
-        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4" style={{ perspective: '1000px' }}>
+        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-5" style={{ perspective: '1000px' }}>
           <StatCard title="Total Suppliers" value={suppliers.length.toString()} icon={Users} />
-          <StatCard title="Morning Collection" value={`${dailyTotals.morning.toFixed(2)} L`} icon={Sunrise} />
-          <StatCard title="Evening Collection" value={`${dailyTotals.evening.toFixed(2)} L`} icon={Sunset} />
+          <StatCard title="Morning Total" value={`${dailyTotals.morning.toFixed(2)} L`} icon={Sunrise} />
+          <StatCard title="Evening Total" value={`${dailyTotals.evening.toFixed(2)} L`} icon={Sunset} />
           <StatCard title="Grand Total" value={`${dailyTotals.grandTotal.toFixed(2)} L`} icon={Droplets} />
+          <StatCard title="Total Amount" value={`₹${dailyTotals.totalAmount.toFixed(2)}`} icon={IndianRupee} />
         </div>
 
         <Card className="shadow-lg rounded-xl">
@@ -337,7 +353,7 @@ export default function MilkTracker() {
               <Button variant="outline" onClick={() => setIsPreviewOpen(true)} disabled={suppliers.length === 0}>
                 <Eye className="mr-2 h-4 w-4" /> Preview Report
               </Button>
-              <Button variant="outline" onClick={generateAndExportPDF} disabled={suppliers.length === 0}>
+              <Button onClick={generateAndExportPDF} disabled={suppliers.length === 0}>
                 <Download className="mr-2 h-4 w-4" /> Export PDF
               </Button>
             </div>
@@ -351,21 +367,23 @@ export default function MilkTracker() {
                     <TableHead>Morning (L)</TableHead>
                     <TableHead>Evening (L)</TableHead>
                     <TableHead>Total (L)</TableHead>
+                    <TableHead>Amount (₹)</TableHead>
                     <TableHead className="text-right">Actions</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {suppliers.length > 0 ? (
-                    suppliers.map((s) => {
+                    suppliers.map((s, index) => {
                       const record = currentDayRecords[s.id] || { morning: '', evening: '' };
                       const morningQty = parseFloat(record.morning) || 0;
                       const eveningQty = parseFloat(record.evening) || 0;
                       const total = morningQty + eveningQty;
+                      const amount = total * milkPrice;
                       const isMorningSaved = savedStatus[formattedDate]?.[s.id]?.morning;
                       const isEveningSaved = savedStatus[formattedDate]?.[s.id]?.evening;
 
                       return (
-                        <TableRow key={s.id} className="even:bg-gray-50/50">
+                        <TableRow key={s.id} className={index % 2 === 0 ? 'bg-white' : 'bg-gray-50/50'}>
                           <TableCell className="font-medium">
                             <Link href={`/suppliers/${s.id}`} className="hover:underline text-primary">
                               {s.name}
@@ -382,11 +400,7 @@ export default function MilkTracker() {
                                 className="w-24"
                                 disabled={isMorningSaved || isPastDate}
                               />
-                              {isMorningSaved && !isPastDate ? (
-                                <Button variant="ghost" size="icon" onClick={() => handleEdit(s.id, 'morning')}>
-                                  <Pencil className="h-4 w-4 text-gray-500 hover:text-primary" />
-                                </Button>
-                              ) : !isPastDate && (
+                              {!isMorningSaved && !isPastDate && (
                                   <Button variant="ghost" size="icon" onClick={() => handleSaveChanges(s.id, s.name, 'morning')}>
                                       <Save className="h-4 w-4 text-gray-500 hover:text-primary" />
                                   </Button>
@@ -404,11 +418,7 @@ export default function MilkTracker() {
                                 className="w-24"
                                 disabled={isEveningSaved || isPastDate}
                               />
-                              {isEveningSaved && !isPastDate ? (
-                                <Button variant="ghost" size="icon" onClick={() => handleEdit(s.id, 'evening')}>
-                                  <Pencil className="h-4 w-4 text-gray-500 hover:text-primary" />
-                                </Button>
-                              ) : !isPastDate && (
+                              {!isEveningSaved && !isPastDate && (
                                   <Button variant="ghost" size="icon" onClick={() => handleSaveChanges(s.id, s.name, 'evening')}>
                                       <Save className="h-4 w-4 text-gray-500 hover:text-primary" />
                                   </Button>
@@ -416,6 +426,7 @@ export default function MilkTracker() {
                             </div>
                           </TableCell>
                           <TableCell className="font-semibold">{total.toFixed(2)}</TableCell>
+                          <TableCell className="font-semibold">{amount.toFixed(2)}</TableCell>
                           <TableCell className="text-right space-x-2">
                             <Button
                               variant="ghost"
@@ -431,7 +442,7 @@ export default function MilkTracker() {
                     })
                   ) : (
                     <TableRow>
-                      <TableCell colSpan={5} className="text-center h-24">
+                      <TableCell colSpan={6} className="text-center h-24">
                         No suppliers added yet.
                       </TableCell>
                     </TableRow>
@@ -459,6 +470,7 @@ export default function MilkTracker() {
                         <TableHead>Morning (L)</TableHead>
                         <TableHead>Evening (L)</TableHead>
                         <TableHead>Total (L)</TableHead>
+                        <TableHead>Amount (₹)</TableHead>
                     </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -466,12 +478,15 @@ export default function MilkTracker() {
                         const record = currentDayRecords[s.id] || { morning: '0', evening: '0' };
                         const morning = parseFloat(record.morning) || 0;
                         const evening = parseFloat(record.evening) || 0;
+                        const total = morning + evening;
+                        const amount = total * milkPrice;
                         return (
                             <TableRow key={s.id}>
                                 <TableCell className="font-medium">{s.name}</TableCell>
                                 <TableCell>{morning.toFixed(2)}</TableCell>
                                 <TableCell>{evening.toFixed(2)}</TableCell>
-                                <TableCell className="font-semibold">{(morning + evening).toFixed(2)}</TableCell>
+                                <TableCell className="font-semibold">{total.toFixed(2)}</TableCell>
+                                <TableCell className="font-semibold">{amount.toFixed(2)}</TableCell>
                             </TableRow>
                         );
                     })}

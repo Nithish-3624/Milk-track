@@ -12,7 +12,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { Calendar } from '@/components/ui/calendar';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
-import { ArrowLeft, Calendar as CalendarIcon, Droplets, Database, Eye, Download, ChevronLeft, ChevronRight } from 'lucide-react';
+import { ArrowLeft, Calendar as CalendarIcon, Droplets, Database, Eye, Download, ChevronLeft, ChevronRight, IndianRupee } from 'lucide-react';
 import { DateRange } from 'react-day-picker';
 import { addDays, format, isAfter, isBefore, parseISO, startOfDay } from 'date-fns';
 import { cn } from '@/lib/utils';
@@ -22,7 +22,7 @@ const RECORDS_PER_PAGE = 10;
 function SupplierProfile() {
   const { id } = useParams();
   const router = useRouter();
-  const { suppliers, dailyRecords } = useData();
+  const { suppliers, dailyRecords, milkPrice } = useData();
   const supplierId = parseInt(id as string, 10);
 
   const supplier = useMemo(() => suppliers.find(s => s.id === supplierId), [suppliers, supplierId]);
@@ -65,8 +65,8 @@ function SupplierProfile() {
     return filteredRecords.slice(startIndex, endIndex);
   }, [filteredRecords, currentPage]);
 
-  const allTimeTotal = useMemo(() => {
-    if (!supplier) return 0;
+  const allTimeStats = useMemo(() => {
+    if (!supplier) return { total: 0, amount: 0 };
     let total = 0;
     for (const dateStr in dailyRecords) {
         if(dailyRecords[dateStr][supplierId]){
@@ -76,16 +76,17 @@ function SupplierProfile() {
             total += morning + evening;
         }
     }
-    return total;
-  }, [dailyRecords, supplierId, supplier]);
+    return { total, amount: total * milkPrice };
+  }, [dailyRecords, supplierId, supplier, milkPrice]);
 
-  const totalInRange = useMemo(() => {
-    return filteredRecords.reduce((total, record) => {
+  const statsInRange = useMemo(() => {
+    const total = filteredRecords.reduce((total, record) => {
       const morning = parseFloat(record.morning) || 0;
       const evening = parseFloat(record.evening) || 0;
       return total + morning + evening;
     }, 0);
-  }, [filteredRecords]);
+    return { total, amount: total * milkPrice };
+  }, [filteredRecords, milkPrice]);
   
   const generateAndExportPDF = useCallback(() => {
     if (!supplier) return;
@@ -101,18 +102,19 @@ function SupplierProfile() {
       ? `Date Range: ${format(dateRange.from, 'PPP')} to ${dateRange.to ? format(dateRange.to, 'PPP') : 'Today'}`
       : 'Date Range: All Time';
     doc.text(dateRangeText, 14, 32);
-    doc.text(`Total in Range: ${totalInRange.toFixed(2)} L`, 14, 40);
-    doc.text(`All-Time Total: ${allTimeTotal.toFixed(2)} L`, 14, 48);
+    doc.text(`Total in Range: ${statsInRange.total.toFixed(2)} L (₹${statsInRange.amount.toFixed(2)})`, 14, 40);
+    doc.text(`All-Time Total: ${allTimeStats.total.toFixed(2)} L (₹${allTimeStats.amount.toFixed(2)})`, 14, 48);
 
 
-    const tableColumn = ['Date', 'Morning (L)', 'Evening (L)', 'Daily Total (L)'];
+    const tableColumn = ['Date', 'Morning (L)', 'Evening (L)', 'Daily Total (L)', 'Amount (₹)'];
     const tableRows: (string | number)[][] = [];
 
     filteredRecords.forEach(record => {
       const morning = parseFloat(record.morning) || 0;
       const evening = parseFloat(record.evening) || 0;
       const total = morning + evening;
-      const row = [format(parseISO(record.date), 'PPP'), morning.toFixed(2), evening.toFixed(2), total.toFixed(2)];
+      const amount = total * milkPrice;
+      const row = [format(parseISO(record.date), 'PPP'), morning.toFixed(2), evening.toFixed(2), total.toFixed(2), amount.toFixed(2)];
       tableRows.push(row);
     });
 
@@ -120,11 +122,11 @@ function SupplierProfile() {
       head: [tableColumn],
       body: tableRows,
       startY: 56,
-      headStyles: { fillColor: [22, 163, 74] },
+      headStyles: { fillColor: [37, 99, 235] },
     });
     
     doc.save(`${supplier.name}_report.pdf`);
-  }, [supplier, dateRange, filteredRecords, totalInRange, allTimeTotal]);
+  }, [supplier, dateRange, filteredRecords, statsInRange, allTimeStats, milkPrice]);
 
   if (!supplier) {
     return (
@@ -197,25 +199,43 @@ function SupplierProfile() {
               </div>
             </header>
             
-            <div className="grid gap-4 md:grid-cols-4" style={{ perspective: '1000px' }}>
-              <Card className="card-3d md:col-span-1 bg-card/80 backdrop-blur-sm">
-                <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                  <CardTitle className="text-sm font-medium">Total in Range</CardTitle>
-                  <Droplets className="h-4 w-4 text-muted-foreground" />
-                </CardHeader>
-                <CardContent>
-                  <div className="text-2xl font-bold">{totalInRange.toFixed(2)} L</div>
-                </CardContent>
-              </Card>
-              <Card className="card-3d md:col-span-1 bg-card/80 backdrop-blur-sm">
-                <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                  <CardTitle className="text-sm font-medium">All-Time Total</CardTitle>
-                  <Database className="h-4 w-4 text-muted-foreground" />
-                </CardHeader>
-                <CardContent>
-                  <div className="text-2xl font-bold">{allTimeTotal.toFixed(2)} L</div>
-                </CardContent>
-              </Card>
+            <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4" style={{ perspective: '1000px' }}>
+                <Card className="card-3d md:col-span-1 bg-card/80 backdrop-blur-sm">
+                    <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                    <CardTitle className="text-sm font-medium">Total Liters (Range)</CardTitle>
+                    <Droplets className="h-4 w-4 text-muted-foreground" />
+                    </CardHeader>
+                    <CardContent>
+                    <div className="text-2xl font-bold">{statsInRange.total.toFixed(2)} L</div>
+                    </CardContent>
+                </Card>
+                <Card className="card-3d md:col-span-1 bg-card/80 backdrop-blur-sm">
+                    <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                    <CardTitle className="text-sm font-medium">Total Amount (Range)</CardTitle>
+                    <IndianRupee className="h-4 w-4 text-muted-foreground" />
+                    </CardHeader>
+                    <CardContent>
+                    <div className="text-2xl font-bold">₹{statsInRange.amount.toFixed(2)}</div>
+                    </CardContent>
+                </Card>
+                <Card className="card-3d md:col-span-1 bg-card/80 backdrop-blur-sm">
+                    <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                    <CardTitle className="text-sm font-medium">All-Time Liters</CardTitle>
+                    <Database className="h-4 w-4 text-muted-foreground" />
+                    </CardHeader>
+                    <CardContent>
+                    <div className="text-2xl font-bold">{allTimeStats.total.toFixed(2)} L</div>
+                    </CardContent>
+                </Card>
+                <Card className="card-3d md:col-span-1 bg-card/80 backdrop-blur-sm">
+                    <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                    <CardTitle className="text-sm font-medium">All-Time Amount</CardTitle>
+                    <IndianRupee className="h-4 w-4 text-muted-foreground" />
+                    </CardHeader>
+                    <CardContent>
+                    <div className="text-2xl font-bold">₹{allTimeStats.amount.toFixed(2)}</div>
+                    </CardContent>
+                </Card>
             </div>
             
             <Card className="shadow-lg rounded-xl">
@@ -234,6 +254,7 @@ function SupplierProfile() {
                         <TableHead>Morning (L)</TableHead>
                         <TableHead>Evening (L)</TableHead>
                         <TableHead>Daily Total (L)</TableHead>
+                        <TableHead>Amount (₹)</TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
@@ -242,18 +263,20 @@ function SupplierProfile() {
                           const morning = parseFloat(record.morning) || 0;
                           const evening = parseFloat(record.evening) || 0;
                           const total = morning + evening;
+                          const amount = total * milkPrice;
                           return (
                             <TableRow key={record.date} className={index % 2 === 0 ? 'bg-white' : 'bg-gray-50/50'}>
                               <TableCell className="font-medium">{format(parseISO(record.date), 'PPP')}</TableCell>
                               <TableCell>{morning.toFixed(2)}</TableCell>
                               <TableCell>{evening.toFixed(2)}</TableCell>
                               <TableCell className="font-semibold">{total.toFixed(2)}</TableCell>
+                              <TableCell className="font-semibold">{amount.toFixed(2)}</TableCell>
                             </TableRow>
                           );
                         })
                       ) : (
                         <TableRow>
-                          <TableCell colSpan={4} className="h-24 text-center">
+                          <TableCell colSpan={5} className="h-24 text-center">
                             No records found for this period.
                           </TableCell>
                         </TableRow>
@@ -307,6 +330,7 @@ function SupplierProfile() {
                     <TableHead>Morning (L)</TableHead>
                     <TableHead>Evening (L)</TableHead>
                     <TableHead>Daily Total (L)</TableHead>
+                    <TableHead>Amount (₹)</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -315,18 +339,20 @@ function SupplierProfile() {
                       const morning = parseFloat(record.morning) || 0;
                       const evening = parseFloat(record.evening) || 0;
                       const total = morning + evening;
+                      const amount = total * milkPrice;
                       return (
                         <TableRow key={record.date}>
                           <TableCell className="font-medium">{format(parseISO(record.date), 'PPP')}</TableCell>
                           <TableCell>{morning.toFixed(2)}</TableCell>
                           <TableCell>{evening.toFixed(2)}</TableCell>
                           <TableCell className="font-semibold">{total.toFixed(2)}</TableCell>
+                          <TableCell className="font-semibold">{amount.toFixed(2)}</TableCell>
                         </TableRow>
                       );
                     })
                   ) : (
                     <TableRow>
-                      <TableCell colSpan={4} className="h-24 text-center">
+                      <TableCell colSpan={5} className="h-24 text-center">
                         No records found for this period.
                       </TableCell>
                     </TableRow>
