@@ -364,6 +364,8 @@ export default function MilkTracker() {
                         const eveningQty = parseFloat(sale.evening) || 0;
                         const total = morningQty + eveningQty;
                         const amount = total * milkPrice;
+                        const isClickable = !isPastDate && total > 0;
+
                         return (
                            <TableRow key={c.id} className={index % 2 === 0 ? 'bg-white' : 'bg-gray-50/50'}>
                             <TableCell className="font-medium"><Link href={`/customers/${c.id}`} className="hover:underline text-primary">{c.name}</Link></TableCell>
@@ -372,16 +374,24 @@ export default function MilkTracker() {
                             <TableCell className="font-semibold">{total.toFixed(2)}</TableCell>
                             <TableCell className="font-semibold">₹{amount.toFixed(2)}</TableCell>
                             <TableCell>
-                                <Badge variant={sale.paid ? "default" : "destructive"} className={cn(sale.paid ? 'bg-green-600' : 'bg-red-600', 'text-white')}>
+                                <Badge 
+                                    variant={sale.paid ? "default" : "destructive"} 
+                                    className={cn(
+                                        sale.paid ? 'bg-green-600' : 'bg-red-600', 
+                                        'text-white',
+                                        isClickable && 'cursor-pointer hover:opacity-80'
+                                    )}
+                                    onClick={() => isClickable && handleTogglePayment(c.id)}
+                                    title={isClickable ? `Click to mark as ${sale.paid ? 'Unpaid' : 'Paid'}` : ''}
+                                >
                                     {sale.paid ? <CheckCircle className="mr-1 h-3 w-3" /> : <XCircle className="mr-1 h-3 w-3" />}
                                     {sale.paid ? 'Paid' : 'Unpaid'}
                                 </Badge>
                             </TableCell>
-                            <TableCell className="text-right space-x-1">
-                                <Button variant="outline" size="sm" onClick={() => handleTogglePayment(c.id)} disabled={isPastDate || total === 0}>
-                                    Mark as {sale.paid ? 'Unpaid' : 'Paid'}
+                            <TableCell className="text-right">
+                                <Button variant="ghost" size="icon" onClick={() => setCustomerToDelete(c)} disabled={isPastDate}>
+                                  <Trash2 className="h-4 w-4 text-destructive" />
                                 </Button>
-                                <Button variant="ghost" size="icon" onClick={() => setCustomerToDelete(c)} disabled={isPastDate}><Trash2 className="h-4 w-4 text-destructive" /></Button>
                             </TableCell>
                           </TableRow>
                         );
