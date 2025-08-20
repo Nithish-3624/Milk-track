@@ -3,7 +3,7 @@
 
 import { useState, useMemo, useCallback } from 'react';
 import Link from 'next/link';
-import { Calendar as CalendarIcon, Droplets, IndianRupee, Trash2, Users, Sunrise, Sunset, Eye, Download, Plus, CheckCircle, XCircle, Switch as SwitchIcon } from 'lucide-react';
+import { Calendar as CalendarIcon, Droplets, IndianRupee, Trash2, Users, Sunrise, Sunset, Eye, Download, Plus, CheckCircle, XCircle } from 'lucide-react';
 import { format, startOfDay, isBefore } from 'date-fns';
 import jsPDF from 'jspdf';
 import 'jspdf-autotable';
@@ -21,7 +21,6 @@ import { useToast } from "@/hooks/use-toast";
 import { cn } from '@/lib/utils';
 import { useData } from '@/hooks/use-data';
 import { Badge } from '@/components/ui/badge';
-import { Switch } from '@/components/ui/switch';
 
 
 const StatCard = ({ title, value, icon: Icon }: { title: string; value: string; icon: React.ElementType; }) => (
