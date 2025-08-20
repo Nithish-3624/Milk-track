@@ -21,6 +21,7 @@ import { useToast } from "@/hooks/use-toast";
 import { cn } from '@/lib/utils';
 import { useData } from '@/hooks/use-data';
 import { Badge } from '@/components/ui/badge';
+import { Switch } from '@/components/ui/switch';
 
 
 const StatCard = ({ title, value, icon: Icon }: { title: string; value: string; icon: React.ElementType; }) => (
@@ -374,19 +375,18 @@ export default function MilkTracker() {
                             <TableCell className="font-semibold">{total.toFixed(2)}</TableCell>
                             <TableCell className="font-semibold">₹{amount.toFixed(2)}</TableCell>
                             <TableCell>
-                                <Badge 
-                                    variant={sale.paid ? "default" : "destructive"} 
-                                    className={cn(
-                                        sale.paid ? 'bg-green-600' : 'bg-red-600', 
-                                        'text-white',
-                                        isClickable && 'cursor-pointer hover:opacity-80'
-                                    )}
-                                    onClick={() => isClickable && handleTogglePayment(c.id)}
-                                    title={isClickable ? `Click to mark as ${sale.paid ? 'Unpaid' : 'Paid'}` : ''}
-                                >
-                                    {sale.paid ? <CheckCircle className="mr-1 h-3 w-3" /> : <XCircle className="mr-1 h-3 w-3" />}
-                                    {sale.paid ? 'Paid' : 'Unpaid'}
-                                </Badge>
+                                <div className="flex items-center space-x-2">
+                                  <Switch
+                                      id={`paid-switch-${c.id}`}
+                                      checked={sale.paid}
+                                      onCheckedChange={() => handleTogglePayment(c.id)}
+                                      disabled={!isClickable}
+                                      aria-readonly={!isClickable}
+                                  />
+                                  <Label htmlFor={`paid-switch-${c.id}`} className={cn(sale.paid ? "text-green-600" : "text-red-600")}>
+                                      {sale.paid ? 'Paid' : 'Unpaid'}
+                                  </Label>
+                                </div>
                             </TableCell>
                             <TableCell className="text-right">
                                 <Button variant="ghost" size="icon" onClick={() => setCustomerToDelete(c)} disabled={isPastDate}>
