@@ -9,7 +9,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Calendar } from '@/components/ui/calendar';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import { ArrowLeft, Calendar as CalendarIcon, Droplets } from 'lucide-react';
+import { ArrowLeft, Calendar as CalendarIcon, Droplets, Database } from 'lucide-react';
 import { DateRange } from 'react-day-picker';
 import { addDays, format, isAfter, isBefore, parseISO, startOfDay } from 'date-fns';
 import { cn } from '@/lib/utils';
@@ -48,6 +48,21 @@ function SupplierProfile() {
     }
     return records.sort((a, b) => b.date.localeCompare(a.date));
   }, [dailyRecords, supplierId, dateRange, supplier]);
+  
+  const allTimeTotal = useMemo(() => {
+    if (!supplier) return 0;
+    let total = 0;
+    for (const dateStr in dailyRecords) {
+        if(dailyRecords[dateStr][supplierId]){
+            const record = dailyRecords[dateStr][supplierId];
+            const morning = parseFloat(record.morning) || 0;
+            const evening = parseFloat(record.evening) || 0;
+            total += morning + evening;
+        }
+    }
+    return total;
+  }, [dailyRecords, supplierId, supplier]);
+
 
   const totalInRange = useMemo(() => {
     return filteredRecords.reduce((total, record) => {
@@ -77,7 +92,7 @@ function SupplierProfile() {
           </Button>
           <div>
             <h1 className="text-3xl font-bold font-headline text-gray-800">{supplier.name}'s Profile</h1>
-            <p className="text-muted-foreground">Collection History</p>
+            <p className="text-muted-foreground">View their complete collection history</p>
           </div>
         </div>
         <div>
@@ -130,13 +145,22 @@ function SupplierProfile() {
             <div className="text-2xl font-bold">{totalInRange.toFixed(2)} L</div>
           </CardContent>
         </Card>
+        <Card className="md:col-span-1">
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+            <CardTitle className="text-sm font-medium">All-Time Total</CardTitle>
+            <Database className="h-4 w-4 text-muted-foreground" />
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold">{allTimeTotal.toFixed(2)} L</div>
+          </CardContent>
+        </Card>
       </div>
       
       <Card className="shadow-lg rounded-xl">
         <CardHeader>
           <CardTitle>Collection History</CardTitle>
           <CardDescription>
-            Showing records for the selected date range.
+            Showing records for the selected date range. Clear the date picker to see all records.
           </CardDescription>
         </CardHeader>
         <CardContent>
