@@ -1,6 +1,9 @@
+
 "use client";
 
 import { useState, useMemo } from 'react';
+import { Calendar as CalendarIcon } from 'lucide-react';
+import { format } from 'date-fns';
 import {
   Card,
   CardContent,
@@ -18,6 +21,12 @@ import {
 } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
+import { Calendar } from "@/components/ui/calendar";
 import {
   Dialog,
   DialogContent,
@@ -49,12 +58,20 @@ import {
   Sunset,
   Droplets,
 } from 'lucide-react';
+import { cn } from '@/lib/utils';
+
+type Collection = {
+  morning: string;
+  evening: string;
+};
+
+type DailyRecord = {
+  [date: string]: { [supplierId: number]: Collection };
+};
 
 type Supplier = {
   id: number;
   name: string;
-  morning: string; // Use string to handle empty input fields
-  evening: string; // Use string to handle empty input fields
 };
 
 const StatCard = ({
@@ -79,19 +96,44 @@ const StatCard = ({
 
 export default function MilkTracker() {
   const [suppliers, setSuppliers] = useState<Supplier[]>([
-    { id: 1, name: 'Anand Farms', morning: '15.5', evening: '12.0' },
-    { id: 2, name: 'Bhavna Dairy', morning: '22.0', evening: '19.5' },
-    { id: 3, name: 'Chandra Milk Co.', morning: '18.5', evening: '16.0' },
+    { id: 1, name: 'Anand Farms' },
+    { id: 2, name: 'Bhavna Dairy' },
+    { id: 3, name: 'Chandra Milk Co.' },
   ]);
+
+  const [date, setDate] = useState<Date>(new Date());
+  const formattedDate = format(date, 'yyyy-MM-dd');
+
+  const [dailyRecords, setDailyRecords] = useState<DailyRecord>({
+    [formattedDate]: {
+      1: { morning: '15.5', evening: '12.0' },
+      2: { morning: '22.0', evening: '19.5' },
+      3: { morning: '18.5', evening: '16.0' },
+    }
+  });
+
   const [newSupplierName, setNewSupplierName] = useState('');
   const [isAddDialogOpen, setAddDialogOpen] = useState(false);
   const [supplierToDelete, setSupplierToDelete] = useState<Supplier | null>(null);
   const { toast } = useToast();
 
+  const currentDayRecords = useMemo(() => {
+    return dailyRecords[formattedDate] || {};
+  }, [dailyRecords, formattedDate]);
+
+
   const handleUpdateMilk = (id: number, period: 'morning' | 'evening', value: string) => {
-    setSuppliers(
-      suppliers.map((s) => (s.id === id ? { ...s, [period]: value } : s))
-    );
+    setDailyRecords(prevRecords => {
+      const newRecords = { ...prevRecords };
+      if (!newRecords[formattedDate]) {
+        newRecords[formattedDate] = {};
+      }
+      if (!newRecords[formattedDate][id]) {
+        newRecords[formattedDate][id] = { morning: '', evening: '' };
+      }
+      newRecords[formattedDate][id][period] = value;
+      return newRecords;
+    });
   };
 
   const handleAddSupplier = () => {
@@ -104,7 +146,7 @@ export default function MilkTracker() {
       return;
     }
     const newId = suppliers.length > 0 ? Math.max(...suppliers.map(s => s.id)) + 1 : 1;
-    setSuppliers([...suppliers, { id: newId, name: newSupplierName.trim(), morning: '', evening: '' }]);
+    setSuppliers([...suppliers, { id: newId, name: newSupplierName.trim() }]);
     setNewSupplierName('');
     setAddDialogOpen(false);
     toast({
@@ -115,6 +157,14 @@ export default function MilkTracker() {
 
   const handleDeleteSupplier = (id: number) => {
     setSuppliers(suppliers.filter(s => s.id !== id));
+    // Also remove their records for all dates
+    setDailyRecords(prevRecords => {
+      const newRecords = { ...prevRecords };
+      Object.keys(newRecords).forEach(d => {
+        delete newRecords[d][id];
+      });
+      return newRecords;
+    });
     setSupplierToDelete(null);
     toast({
         title: "Success",
@@ -125,8 +175,9 @@ export default function MilkTracker() {
   const handleExportCSV = () => {
     const headers = ['Supplier Name', 'Morning (L)', 'Evening (L)', 'Total (L)'];
     const rows = suppliers.map(s => {
-      const morning = parseFloat(s.morning) || 0;
-      const evening = parseFloat(s.evening) || 0;
+      const record = currentDayRecords[s.id] || { morning: '', evening: '' };
+      const morning = parseFloat(record.morning) || 0;
+      const evening = parseFloat(record.evening) || 0;
       const total = morning + evening;
       return [s.name, morning.toFixed(2), evening.toFixed(2), total.toFixed(2)];
     });
@@ -138,17 +189,17 @@ export default function MilkTracker() {
     const encodedUri = encodeURI(csvContent);
     const link = document.createElement("a");
     link.setAttribute("href", encodedUri);
-    link.setAttribute("download", `milk_collection_${new Date().toISOString().split('T')[0]}.csv`);
+    link.setAttribute("download", `milk_collection_${formattedDate}.csv`);
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
   };
   
   const dailyTotals = useMemo(() => {
-    return suppliers.reduce(
-      (acc, s) => {
-        const morning = parseFloat(s.morning) || 0;
-        const evening = parseFloat(s.evening) || 0;
+    return Object.values(currentDayRecords).reduce(
+      (acc, record) => {
+        const morning = parseFloat(record.morning) || 0;
+        const evening = parseFloat(record.evening) || 0;
         acc.morning += morning;
         acc.evening += evening;
         acc.grandTotal += morning + evening;
@@ -156,17 +207,41 @@ export default function MilkTracker() {
       },
       { morning: 0, evening: 0, grandTotal: 0 }
     );
-  }, [suppliers]);
+  }, [currentDayRecords]);
 
 
   return (
     <div className="flex flex-col w-full min-h-screen p-4 md:p-8 space-y-8">
-      <header className="flex items-center space-x-4">
-        <Milk className="h-10 w-10 text-primary" />
-        <div>
-          <h1 className="text-3xl font-bold font-headline text-gray-800">MilkTrack</h1>
-          <p className="text-muted-foreground">Your daily milk collection dashboard</p>
+      <header className="flex items-center justify-between">
+        <div className="flex items-center space-x-4">
+            <Milk className="h-10 w-10 text-primary" />
+            <div>
+            <h1 className="text-3xl font-bold font-headline text-gray-800">MilkTrack</h1>
+            <p className="text-muted-foreground">Your daily milk collection dashboard</p>
+            </div>
         </div>
+        <Popover>
+            <PopoverTrigger asChild>
+            <Button
+                variant={"outline"}
+                className={cn(
+                "w-[280px] justify-start text-left font-normal",
+                !date && "text-muted-foreground"
+                )}
+            >
+                <CalendarIcon className="mr-2 h-4 w-4" />
+                {date ? format(date, "PPP") : <span>Pick a date</span>}
+            </Button>
+            </PopoverTrigger>
+            <PopoverContent className="w-auto p-0">
+            <Calendar
+                mode="single"
+                selected={date}
+                onSelect={(newDate) => setDate(newDate || new Date())}
+                initialFocus
+            />
+            </PopoverContent>
+        </Popover>
       </header>
 
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
@@ -238,8 +313,9 @@ export default function MilkTracker() {
               <TableBody>
                 {suppliers.length > 0 ? (
                   suppliers.map((s) => {
-                    const morningQty = parseFloat(s.morning) || 0;
-                    const eveningQty = parseFloat(s.evening) || 0;
+                    const record = currentDayRecords[s.id] || { morning: '', evening: '' };
+                    const morningQty = parseFloat(record.morning) || 0;
+                    const eveningQty = parseFloat(record.evening) || 0;
                     const total = morningQty + eveningQty;
                     return (
                       <TableRow key={s.id}>
@@ -249,7 +325,7 @@ export default function MilkTracker() {
                             type="number"
                             step="0.1"
                             min="0"
-                            value={s.morning}
+                            value={record.morning}
                             onChange={(e) => handleUpdateMilk(s.id, 'morning', e.target.value)}
                             className="w-24"
                           />
@@ -259,7 +335,7 @@ export default function MilkTracker() {
                             type="number"
                             step="0.1"
                             min="0"
-                            value={s.evening}
+                            value={record.evening}
                             onChange={(e) => handleUpdateMilk(s.id, 'evening', e.target.value)}
                             className="w-24"
                           />
