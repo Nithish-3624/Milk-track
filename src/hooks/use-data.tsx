@@ -9,8 +9,18 @@ type Collection = {
   evening: string;
 };
 
+type Sale = {
+    morning: string;
+    evening: string;
+    paid: boolean;
+};
+
 type DailyRecord = {
   [date: string]: { [id: number]: Collection };
+};
+
+type DailySaleRecord = {
+  [date: string]: { [id: number]: Sale };
 };
 
 type Supplier = {
@@ -30,8 +40,8 @@ interface DataContextProps {
   setDailyRecords: React.Dispatch<React.SetStateAction<DailyRecord>>;
   customers: Customer[];
   setCustomers: React.Dispatch<React.SetStateAction<Customer[]>>;
-  dailySales: DailyRecord;
-  setDailySales: React.Dispatch<React.SetStateAction<DailyRecord>>;
+  dailySales: DailySaleRecord;
+  setDailySales: React.Dispatch<React.SetStateAction<DailySaleRecord>>;
   milkPrice: number;
   setMilkPrice: React.Dispatch<React.SetStateAction<number>>;
 }
@@ -62,13 +72,13 @@ const initialRecords: DailyRecord = {
   }
 };
 
-const initialSales: DailyRecord = {
+const initialSales: DailySaleRecord = {
     [format(new Date(), 'yyyy-MM-dd')]: {
-        1: { morning: '5.0', evening: '3.0' },
-        2: { morning: '1.0', evening: '1.5' },
+        1: { morning: '5.0', evening: '3.0', paid: false },
+        2: { morning: '1.0', evening: '1.5', paid: true },
     },
     [format(new Date(Date.now() - 86400000), 'yyyy-MM-dd')]: {
-        1: { morning: '4.5', evening: '2.5' },
+        1: { morning: '4.5', evening: '2.5', paid: true },
     },
 };
 
@@ -78,7 +88,7 @@ export const DataProvider = ({ children }: { children: ReactNode }) => {
   const [suppliers, setSuppliers] = useState<Supplier[]>([]);
   const [dailyRecords, setDailyRecords] = useState<DailyRecord>({});
   const [customers, setCustomers] = useState<Customer[]>([]);
-  const [dailySales, setDailySales] = useState<DailyRecord>({});
+  const [dailySales, setDailySales] = useState<DailySaleRecord>({});
   const [milkPrice, setMilkPrice] = useState<number>(initialMilkPrice);
   const [isLoaded, setIsLoaded] = useState(false);
 

@@ -18,10 +18,12 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { Calendar } from '@/components/ui/calendar';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
-import { ArrowLeft, Calendar as CalendarIcon, ShoppingCart, Database, Eye, Download, ChevronLeft, ChevronRight, IndianRupee } from 'lucide-react';
+import { ArrowLeft, Calendar as CalendarIcon, ShoppingCart, Database, Eye, Download, ChevronLeft, ChevronRight, IndianRupee, CheckCircle, XCircle } from 'lucide-react';
 import { DateRange } from 'react-day-picker';
 import { addDays, format, isAfter, isBefore, parseISO, startOfDay, eachDayOfInterval } from 'date-fns';
 import { cn } from '@/lib/utils';
+import { Badge } from '@/components/ui/badge';
+
 
 const RECORDS_PER_PAGE = 10;
 
@@ -102,7 +104,7 @@ function CustomerProfile() {
     doc.text(`Total in Range: ${statsInRange.total.toFixed(2)} L (₹${statsInRange.amount.toFixed(2)})`, 14, 40);
     doc.text(`All-Time Total: ${allTimeStats.total.toFixed(2)} L (₹${allTimeStats.amount.toFixed(2)})`, 14, 48);
 
-    const tableColumn = ['Date', 'Morning (L)', 'Evening (L)', 'Daily Total (L)', 'Amount (₹)'];
+    const tableColumn = ['Date', 'Morning (L)', 'Evening (L)', 'Daily Total (L)', 'Amount (₹)', 'Status'];
     const tableRows: (string | number)[][] = [];
 
     filteredRecords.forEach(record => {
@@ -110,7 +112,7 @@ function CustomerProfile() {
       const evening = parseFloat(record.evening) || 0;
       const total = morning + evening;
       const amount = total * milkPrice;
-      tableRows.push([format(parseISO(record.date), 'PPP'), morning.toFixed(2), evening.toFixed(2), total.toFixed(2), `₹${amount.toFixed(2)}`]);
+      tableRows.push([format(parseISO(record.date), 'PPP'), morning.toFixed(2), evening.toFixed(2), total.toFixed(2), `₹${amount.toFixed(2)}`, record.paid ? 'Paid' : 'Unpaid']);
     });
     (doc as any).autoTable({ head: [tableColumn], body: tableRows, startY: 56, headStyles: { fillColor: [22, 163, 74] } });
     doc.save(`${customer.name}_report.pdf`);
@@ -160,7 +162,7 @@ function CustomerProfile() {
             
             <Card className="shadow-lg rounded-xl">
               <CardHeader><CardTitle>Purchase History</CardTitle><CardDescription>Showing records for the selected date range. Clear the date picker to see all records.</CardDescription></CardHeader>
-              <CardContent><div className="overflow-x-auto"><Table><TableHeader><TableRow><TableHead>Date</TableHead><TableHead>Morning (L)</TableHead><TableHead>Evening (L)</TableHead><TableHead>Daily Total (L)</TableHead><TableHead>Amount (₹)</TableHead></TableRow></TableHeader><TableBody>
+              <CardContent><div className="overflow-x-auto"><Table><TableHeader><TableRow><TableHead>Date</TableHead><TableHead>Morning (L)</TableHead><TableHead>Evening (L)</TableHead><TableHead>Daily Total (L)</TableHead><TableHead>Amount (₹)</TableHead><TableHead>Status</TableHead></TableRow></TableHeader><TableBody>
                 {paginatedRecords.length > 0 ? ( paginatedRecords.map((record, index) => {
                     const morning = parseFloat(record.morning) || 0;
                     const evening = parseFloat(record.evening) || 0;
@@ -173,9 +175,15 @@ function CustomerProfile() {
                         <TableCell>{evening.toFixed(2)}</TableCell>
                         <TableCell className="font-semibold">{total.toFixed(2)}</TableCell>
                         <TableCell className="font-semibold">₹{amount.toFixed(2)}</TableCell>
+                        <TableCell>
+                          <Badge variant={record.paid ? "default" : "destructive"} className={cn(record.paid ? 'bg-green-600' : 'bg-red-600', 'text-white')}>
+                              {record.paid ? <CheckCircle className="mr-1 h-3 w-3" /> : <XCircle className="mr-1 h-3 w-3" />}
+                              {record.paid ? 'Paid' : 'Unpaid'}
+                          </Badge>
+                        </TableCell>
                       </TableRow>
                     );
-                })) : ( <TableRow><TableCell colSpan={5} className="h-24 text-center">No records found for this period.</TableCell></TableRow> )}
+                })) : ( <TableRow><TableCell colSpan={6} className="h-24 text-center">No records found for this period.</TableCell></TableRow> )}
               </TableBody></Table></div></CardContent>
               {totalPages > 1 && (
                 <CardFooter className="flex items-center justify-end space-x-2 py-4">
@@ -191,7 +199,7 @@ function CustomerProfile() {
       <Dialog open={isPreviewOpen} onOpenChange={setIsPreviewOpen}>
         <DialogContent className="max-w-4xl">
           <DialogHeader><DialogTitle>Report Preview</DialogTitle><DialogDescription>A quick look at the purchase history for {customer.name}.</DialogDescription></DialogHeader>
-          <div className="max-h-[60vh] overflow-y-auto"><Table><TableHeader><TableRow><TableHead>Date</TableHead><TableHead>Morning (L)</TableHead><TableHead>Evening (L)</TableHead><TableHead>Daily Total (L)</TableHead><TableHead>Amount (₹)</TableHead></TableRow></TableHeader><TableBody>
+          <div className="max-h-[60vh] overflow-y-auto"><Table><TableHeader><TableRow><TableHead>Date</TableHead><TableHead>Morning (L)</TableHead><TableHead>Evening (L)</TableHead><TableHead>Daily Total (L)</TableHead><TableHead>Amount (₹)</TableHead><TableHead>Status</TableHead></TableRow></TableHeader><TableBody>
             {paginatedRecords.length > 0 ? ( paginatedRecords.map((record) => {
                 const morning = parseFloat(record.morning) || 0;
                 const evening = parseFloat(record.evening) || 0;
@@ -204,9 +212,14 @@ function CustomerProfile() {
                     <TableCell>{evening.toFixed(2)}</TableCell>
                     <TableCell className="font-semibold">{total.toFixed(2)}</TableCell>
                     <TableCell className="font-semibold">₹{amount.toFixed(2)}</TableCell>
+                    <TableCell>
+                        <Badge variant={record.paid ? "default" : "destructive"} className={cn(record.paid ? 'bg-green-600' : 'bg-red-600', 'text-white')}>
+                          {record.paid ? 'Paid' : 'Unpaid'}
+                        </Badge>
+                    </TableCell>
                   </TableRow>
                 );
-            })) : ( <TableRow><TableCell colSpan={5} className="h-24 text-center">No records found for this period.</TableCell></TableRow> )}
+            })) : ( <TableRow><TableCell colSpan={6} className="h-24 text-center">No records found for this period.</TableCell></TableRow> )}
           </TableBody></Table></div>
           <DialogFooter>
              {totalPages > 1 && (

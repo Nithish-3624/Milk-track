@@ -3,7 +3,7 @@
 
 import { useState, useMemo, useCallback } from 'react';
 import Link from 'next/link';
-import { Calendar as CalendarIcon, Droplets, IndianRupee, Trash2, Users, Sunrise, Sunset, Eye, Download, Plus } from 'lucide-react';
+import { Calendar as CalendarIcon, Droplets, IndianRupee, Trash2, Users, Sunrise, Sunset, Eye, Download, Plus, CheckCircle, XCircle } from 'lucide-react';
 import { format, startOfDay, isBefore } from 'date-fns';
 import jsPDF from 'jspdf';
 import 'jspdf-autotable';
@@ -20,6 +20,8 @@ import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
 import { cn } from '@/lib/utils';
 import { useData } from '@/hooks/use-data';
+import { Badge } from '@/components/ui/badge';
+
 
 const StatCard = ({ title, value, icon: Icon }: { title: string; value: string; icon: React.ElementType; }) => (
   <Card className="card-3d bg-card/80 backdrop-blur-sm">
@@ -113,8 +115,18 @@ export default function MilkTracker() {
     setDailySales(prevSales => {
         const newSales = { ...prevSales };
         if (!newSales[formattedDate]) newSales[formattedDate] = {};
-        if (!newSales[formattedDate][id]) newSales[formattedDate][id] = { morning: '', evening: '' };
+        if (!newSales[formattedDate][id]) newSales[formattedDate][id] = { morning: '', evening: '', paid: false };
         newSales[formattedDate][id][period] = value;
+        return newSales;
+    });
+  };
+
+  const handleTogglePayment = (id: number) => {
+    setDailySales(prevSales => {
+        const newSales = { ...prevSales };
+        if (newSales[formattedDate] && newSales[formattedDate][id]) {
+            newSales[formattedDate][id].paid = !newSales[formattedDate][id].paid;
+        }
         return newSales;
     });
   };
@@ -211,15 +223,15 @@ export default function MilkTracker() {
     doc.text(`Grand Total Sold: ${salesTotals.grandTotal.toFixed(2)} L`, 140, finalY + 23);
     doc.text(`Total Revenue: ₹${salesTotals.totalAmount.toFixed(2)}`, 14, finalY + 31);
     
-    const salesTableColumn = ['Customer', 'Morning (L)', 'Evening (L)', 'Total (L)', 'Amount (₹)'];
+    const salesTableColumn = ['Customer', 'Morning (L)', 'Evening (L)', 'Total (L)', 'Amount (₹)', 'Status'];
     const salesTableRows: (string | number)[][] = [];
     customers.forEach(c => {
-      const sale = currentDaySales[c.id] || { morning: '', evening: '' };
+      const sale = currentDaySales[c.id] || { morning: '', evening: '', paid: false };
       const morning = parseFloat(sale.morning) || 0;
       const evening = parseFloat(sale.evening) || 0;
       const total = morning + evening;
       const amount = total * milkPrice;
-      salesTableRows.push([c.name, morning.toFixed(2), evening.toFixed(2), total.toFixed(2), `₹${amount.toFixed(2)}`]);
+      salesTableRows.push([c.name, morning.toFixed(2), evening.toFixed(2), total.toFixed(2), `₹${amount.toFixed(2)}`, sale.paid ? 'Paid' : 'Unpaid']);
     });
 
     (doc as any).autoTable({
@@ -289,8 +301,8 @@ export default function MilkTracker() {
                     <DialogFooter><Button type="submit" onClick={handleAddSupplier}>Add Supplier</Button></DialogFooter>
                   </DialogContent>
                 </Dialog>
-                <Button variant="outline" onClick={() => setIsPreviewOpen(true)} disabled={suppliers.length === 0}><Eye className="mr-2 h-4 w-4" /> Preview Report</Button>
-                <Button onClick={generateAndExportPDF} disabled={suppliers.length === 0}><Download className="mr-2 h-4 w-4" /> Export PDF</Button>
+                <Button variant="outline" onClick={() => setIsPreviewOpen(true)} disabled={suppliers.length === 0 && customers.length === 0}><Eye className="mr-2 h-4 w-4" /> Preview Report</Button>
+                <Button onClick={generateAndExportPDF} disabled={suppliers.length === 0 && customers.length === 0}><Download className="mr-2 h-4 w-4" /> Export PDF</Button>
               </div>
             </CardHeader>
             <CardContent>
@@ -343,11 +355,11 @@ export default function MilkTracker() {
             <CardContent>
               <div className="overflow-x-auto">
                 <Table>
-                  <TableHeader><TableRow><TableHead className="w-[30%]">Customer Name</TableHead><TableHead>Morning (L)</TableHead><TableHead>Evening (L)</TableHead><TableHead>Total (L)</TableHead><TableHead>Amount (₹)</TableHead><TableHead className="text-right">Actions</TableHead></TableRow></TableHeader>
+                  <TableHeader><TableRow><TableHead className="w-[30%]">Customer Name</TableHead><TableHead>Morning (L)</TableHead><TableHead>Evening (L)</TableHead><TableHead>Total (L)</TableHead><TableHead>Amount (₹)</TableHead><TableHead>Status</TableHead><TableHead className="text-right">Actions</TableHead></TableRow></TableHeader>
                   <TableBody>
                     {customers.length > 0 ? (
                       customers.map((c, index) => {
-                        const sale = currentDaySales[c.id] || { morning: '', evening: '' };
+                        const sale = currentDaySales[c.id] || { morning: '', evening: '', paid: false };
                         const morningQty = parseFloat(sale.morning) || 0;
                         const eveningQty = parseFloat(sale.evening) || 0;
                         const total = morningQty + eveningQty;
@@ -359,11 +371,22 @@ export default function MilkTracker() {
                             <TableCell><Input type="number" step="0.1" min="0" value={sale.evening} onChange={(e) => handleUpdateSale(c.id, 'evening', e.target.value)} className="w-24" disabled={isPastDate} /></TableCell>
                             <TableCell className="font-semibold">{total.toFixed(2)}</TableCell>
                             <TableCell className="font-semibold">₹{amount.toFixed(2)}</TableCell>
-                            <TableCell className="text-right space-x-2"><Button variant="ghost" size="icon" onClick={() => setCustomerToDelete(c)} disabled={isPastDate}><Trash2 className="h-4 w-4 text-destructive" /></Button></TableCell>
+                            <TableCell>
+                                <Badge variant={sale.paid ? "default" : "destructive"} className={cn(sale.paid ? 'bg-green-600' : 'bg-red-600', 'text-white')}>
+                                    {sale.paid ? <CheckCircle className="mr-1 h-3 w-3" /> : <XCircle className="mr-1 h-3 w-3" />}
+                                    {sale.paid ? 'Paid' : 'Unpaid'}
+                                </Badge>
+                            </TableCell>
+                            <TableCell className="text-right space-x-1">
+                                <Button variant="outline" size="sm" onClick={() => handleTogglePayment(c.id)} disabled={isPastDate || total === 0}>
+                                    Mark as {sale.paid ? 'Unpaid' : 'Paid'}
+                                </Button>
+                                <Button variant="ghost" size="icon" onClick={() => setCustomerToDelete(c)} disabled={isPastDate}><Trash2 className="h-4 w-4 text-destructive" /></Button>
+                            </TableCell>
                           </TableRow>
                         );
                       })
-                    ) : (<TableRow><TableCell colSpan={6} className="text-center h-24">No customers added yet.</TableCell></TableRow>)}
+                    ) : (<TableRow><TableCell colSpan={7} className="text-center h-24">No customers added yet.</TableCell></TableRow>)}
                   </TableBody>
                 </Table>
               </div>
@@ -395,15 +418,15 @@ export default function MilkTracker() {
              <div>
               <h3 className="text-lg font-semibold mb-2">Sales</h3>
                <Table>
-                  <TableHeader><TableRow><TableHead>Customer</TableHead><TableHead>Morning (L)</TableHead><TableHead>Evening (L)</TableHead><TableHead>Total (L)</TableHead><TableHead>Amount (₹)</TableHead></TableRow></TableHeader>
+                  <TableHeader><TableRow><TableHead>Customer</TableHead><TableHead>Morning (L)</TableHead><TableHead>Evening (L)</TableHead><TableHead>Total (L)</TableHead><TableHead>Amount (₹)</TableHead><TableHead>Status</TableHead></TableRow></TableHeader>
                   <TableBody>
                       {customers.map((c) => {
-                          const sale = currentDaySales[c.id] || { morning: '0', evening: '0' };
+                          const sale = currentDaySales[c.id] || { morning: '0', evening: '0', paid: false };
                           const morning = parseFloat(sale.morning) || 0;
                           const evening = parseFloat(sale.evening) || 0;
                           const total = morning + evening;
                           const amount = total * milkPrice;
-                          return ( <TableRow key={c.id}><TableCell className="font-medium">{c.name}</TableCell><TableCell>{morning.toFixed(2)}</TableCell><TableCell>{evening.toFixed(2)}</TableCell><TableCell className="font-semibold">{total.toFixed(2)}</TableCell><TableCell className="font-semibold">₹{amount.toFixed(2)}</TableCell></TableRow> );
+                          return ( <TableRow key={c.id}><TableCell className="font-medium">{c.name}</TableCell><TableCell>{morning.toFixed(2)}</TableCell><TableCell>{evening.toFixed(2)}</TableCell><TableCell className="font-semibold">{total.toFixed(2)}</TableCell><TableCell className="font-semibold">₹{amount.toFixed(2)}</TableCell><TableCell>{sale.paid ? 'Paid' : 'Unpaid'}</TableCell></TableRow> );
                       })}
                   </TableBody>
               </Table>
